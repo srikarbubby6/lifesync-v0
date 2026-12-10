@@ -1,0 +1,4 @@
+# Minimal Supabase CLI config for LifeSync V0. Run `supabase link --project-ref <ref>` first.
+[functions.lifesync-ai]
+# The gateway rejects requests without a valid user JWT before the function runs.
+verify_jwt = true
