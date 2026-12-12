@@ -30,13 +30,18 @@ flowchart LR
     Svc --> Rem["Reminder adapter<br/>expo-notifications"]
     Auth["Session<br/>Keychain / Keystore"] --> Svc
   end
-  Ctx -->|"JWT + minimal context + text"| Fn["Supabase Edge Function<br/>lifesync-ai"]
+  Ctx -->|"JWT + minimal context + text"| Fn["Python AI service<br/>server/ (FastAPI)"]
   Fn -->|"tool-use, schema-bound"| Claude["Claude"]
   Fn -->|"validated JSON only"| Svc
   Auth <-->|"email one-time code"| SB["Supabase Auth"]
+  Fn -->|"checks the token"| SB
 ```
 
 The model **understands**; the app **validates, saves and schedules**. Model output is checked against a strict schema on the server and again on the phone. Relative dates and AM/PM are re-checked with deterministic rules, and the model has no write or scheduling access.
+
+## AI service (Python)
+
+The thin AI service from PRD p.10 is a Python FastAPI app in `server/`: it checks the user's Supabase token, uses the server clock, sends Claude only the minimal context, forces a structured answer, validates it with Pydantic (one retry), rate-limits per user and logs no message text. Setup, run and deploy: [`server/README.md`](server/README.md). The earlier Supabase Edge Function (`supabase/functions/lifesync-ai`) is kept as a fallback; the app uses it only when `EXPO_PUBLIC_AI_BASE_URL` is empty.
 
 ## Feature map (PRD F01–F12)
 
@@ -47,7 +52,7 @@ The model **understands**; the app **validates, saves and schedules**. Model out
 | F03 | Profile & preferences (editable, reset, delete) | `src/app/(app)/settings.tsx`, `src/data/repos.ts` |
 | F04 | AI context builder (data minimisation) | `src/ai/contextBuilder.ts` |
 | F05 | Natural-language input (empty/length checks, retry keeps input) | `src/app/(app)/index.tsx`, `src/ai/client.ts` |
-| F06 | Intent detection | `supabase/functions/lifesync-ai/index.ts`, `src/ai/mockProvider.ts`, `src/ai/schema.ts` |
+| F06 | Intent detection | `server/app/` (Python AI service), `src/ai/mockProvider.ts`, `src/ai/schema.ts` |
 | F07 | Event extraction (schema-bound, zone-aware) | same as F06, plus `src/domain/parse.ts`, `src/domain/time.ts` |
 | F08 | Clarification & validation (one question at a time) | `src/domain/proposal.ts`, `src/ui/assistant/ClarifyCard.tsx` |
 | F09 | Confirmation (Confirm / Edit / Discard, revision-bound, idempotent) | `src/ui/assistant/ProposalCard.tsx`, `src/app/(app)/proposal-edit.tsx`, `src/services/assistant.ts` |
@@ -88,7 +93,7 @@ Demo mode accepts any email, and the code is **123456**. To use real sign-in and
 - "next Friday" means Friday of the following Monday-start week. The proposal always shows the exact date, so the user can correct it.
 - No automatic reschedule or cancel. "Cancel cricket" creates nothing and offers a manual review (V1.2).
 - Local SQLite isn't encrypted. Use synthetic data only until local data protection is chosen (PRD p.10).
-- The rate limit in the Edge Function is best-effort, per instance.
+- The AI service's rate limit is best-effort, per server process.
 - Android exact alarms aren't requested, so alerts may arrive a few minutes late.
 
 ## Roadmap

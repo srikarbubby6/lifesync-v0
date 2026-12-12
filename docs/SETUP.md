@@ -5,9 +5,9 @@ Two ways to run it:
 | Mode | What you need | What runs |
 |---|---|---|
 | `mock` (default) | Nothing | Demo sign-in (any email, code `123456`) and a rules-based AI on the phone |
-| `live` | A Supabase project and an Anthropic API key | Supabase email one-time code, and Claude via the `lifesync-ai` Edge Function |
+| `live` | A Supabase project and an Anthropic API key | Supabase email one-time code, and Claude via the Python AI service (`server/`) |
 
-Never put secrets in the app or in `.env`: only public values go there. The Anthropic key lives only as a Supabase secret.
+Never put secrets in the app or in `.env`: only public values go there. The Anthropic key lives only on the AI server (`server/.env` or your host's secret settings).
 
 ## 1. Run in mock mode (2 minutes)
 
@@ -32,7 +32,11 @@ Scan the QR code with **Expo Go** on your Android phone, or with the Camera app 
 4. The built-in email sender has a low hourly limit. For repeated testing, add your own SMTP under **Project Settings → Authentication → SMTP**.
 5. Copy **Project URL** and the **anon public** key from **Project Settings → API**.
 
-## 3. Deploy the AI function (Claude)
+## 3. Run the AI service (Python, recommended)
+
+Follow [`server/README.md`](../server/README.md): run it on your Mac for testing, or deploy it with the Dockerfile. Then set `EXPO_PUBLIC_AI_BASE_URL` in `.env` (step 4).
+
+## 3b. Alternative: deploy the Supabase Edge Function
 
 You need the Supabase CLI (`brew install supabase/tap/supabase`).
 
@@ -54,6 +58,7 @@ Edit `.env`:
 EXPO_PUBLIC_LIFESYNC_MODE=live
 EXPO_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
 EXPO_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+EXPO_PUBLIC_AI_BASE_URL=http://192.168.1.20:8000   # your Mac's IP, or your deployed https URL
 ```
 
 Restart with `npx expo start --clear`.

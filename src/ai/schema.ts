@@ -1,6 +1,6 @@
 /**
  * Schema-constrained AI result (F06 intent + F07 extraction).
- * The same shape is enforced server-side in supabase/functions/lifesync-ai/index.ts.
+ * The same shape is enforced server-side in server/app/models.py (Python AI service).
  * Model output that fails this schema is rejected and never becomes a draft or event.
  */
 import { z } from 'zod';

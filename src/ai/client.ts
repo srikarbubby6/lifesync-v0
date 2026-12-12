@@ -1,6 +1,7 @@
 /**
  * F05 request handling + thin AI service client.
  * The app never talks to Anthropic directly: live mode calls the authenticated
+ * Python AI service (server/, EXPO_PUBLIC_AI_BASE_URL) or, if that isn't set, the
  * Supabase Edge Function; mock mode runs the rules-based provider on-device.
  * Every response is validated against the schema before the domain sees it.
  */
@@ -53,7 +54,10 @@ export function createLiveProvider(fetchImpl: typeof fetch = fetch, timeoutMs = 
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetchImpl(`${config.supabaseUrl}/functions/v1/${config.aiFunctionName}`, {
+        const url = config.aiBaseUrl
+          ? `${config.aiBaseUrl}/v1/analyze`
+          : `${config.supabaseUrl}/functions/v1/${config.aiFunctionName}`;
+        const res = await fetchImpl(url, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

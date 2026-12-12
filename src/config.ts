@@ -6,6 +6,8 @@ export const config = {
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL ?? '',
   supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ?? '',
   aiFunctionName: 'lifesync-ai',
+  /** Python AI service (server/). When set, the app calls `${aiBaseUrl}/v1/analyze` instead of the Edge Function. */
+  aiBaseUrl: (process.env.EXPO_PUBLIC_AI_BASE_URL ?? '').replace(/\/+$/, ''),
   aiTimeoutMs: 15_000,
 };
 
