@@ -30,6 +30,11 @@ from .models import AnalysisModel, AnalyzeRequest
 from .services import RateLimiter, UpstreamError, call_claude, server_context, user_tag, verify_user
 
 log = logging.getLogger("lifesync.ai")
+if not log.handlers:  # show sanitized diagnostics in the uvicorn terminal
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("lifesync %(message)s"))
+    log.addHandler(_h)
+    log.setLevel(logging.INFO)
 MAX_BODY_BYTES = 16_384
 
 
@@ -94,7 +99,8 @@ def create_app(
                 _event(evt="upstream_error", user=tag, attempt=attempt, reason=e.reason)
                 if e.reason == "timeout":
                     return _error("timeout", 504)
-                if e.reason == "missing_key":
+                if e.reason == "missing_key" or e.reason.startswith(("upstream_400", "upstream_401", "upstream_403", "upstream_404")):
+                    # Bad request, wrong key, no access or unknown model: retrying can't help. Check the terminal log.
                     return _error("server_misconfigured", 500)
                 continue
             try:

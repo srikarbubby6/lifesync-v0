@@ -110,7 +110,6 @@ async def call_claude(client: httpx.AsyncClient, settings: Settings, text: str, 
             json={
                 "model": settings.claude_model,
                 "max_tokens": 600,
-                "temperature": 0,
                 "system": SYSTEM,
                 "tools": [TOOL],
                 "tool_choice": {"type": "tool", "name": TOOL_NAME},
@@ -123,7 +122,12 @@ async def call_claude(client: httpx.AsyncClient, settings: Settings, text: str, 
     except httpx.HTTPError as e:
         raise UpstreamError("network") from e
     if res.status_code != 200:
-        raise UpstreamError(f"upstream_{res.status_code}")
+        # Anthropic's error type (e.g. authentication_error, not_found_error) is safe to log: no user data.
+        try:
+            kind = (res.json() or {}).get("error", {}).get("type", "unknown")
+        except ValueError:
+            kind = "unknown"
+        raise UpstreamError(f"upstream_{res.status_code}:{kind}")
     blocks = (res.json() or {}).get("content") or []
     block = next((b for b in blocks if isinstance(b, dict) and b.get("type") == "tool_use"), None)
     return block.get("input") if block else None

@@ -134,7 +134,6 @@ async function callClaude(text: string, context: unknown) {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: 600,
-        temperature: 0,
         system: SYSTEM,
         tools: [TOOL],
         tool_choice: { type: 'tool', name: TOOL.name },
