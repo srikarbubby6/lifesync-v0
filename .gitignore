@@ -16,3 +16,8 @@ npm-debug.*
 .DS_Store
 coverage/
 supabase/.temp/
+
+# Python virtual environments (VS Code may create one at the project root)
+.venv/
+__pycache__/
+.pytest_cache/
