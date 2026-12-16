@@ -43,6 +43,7 @@ export function DateTimeRows({
           value={value}
           mode={mode}
           display="compact"
+          minuteInterval={1}
           accentColor={t.c.primary}
           themeVariant={t.dark ? 'dark' : 'light'}
           minimumDate={mode === 'date' ? minimumDate : undefined}

@@ -68,6 +68,9 @@ Restart with `npx expo start --clear`.
 Use this while Supabase can't be reached (see risk R09 in `docs/RISKS.md`). Sign-in stays on the phone (any email,
 code `123456`), and plans are read by real Claude through the Python service on your Mac. **Local testing only.**
 
+**Shortcut:** `npm run phone` does steps 1–4 for you (finds your Mac's Wi-Fi address, starts the AI service for
+your Wi-Fi, writes `.env.local`, starts Expo). Press Control+C once to stop both.
+
 1. Start the AI service so phones on your Wi-Fi can reach it (in `server/`, with `.env` holding
    `LIFESYNC_ALLOW_MOCK_AUTH=true`):
    ```bash

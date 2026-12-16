@@ -18,50 +18,64 @@ import {
   View,
   ViewStyle,
 } from 'react-native';
-import { MaterialIcons } from '@expo/vector-icons';
 import { SymbolView, type SFSymbol } from 'expo-symbols';
-import { ActivityIndicator, Button, Chip, HelperText, TextInput as PaperInput, TouchableRipple } from 'react-native-paper';
+import { ActivityIndicator, Button, Chip, FAB as PaperFab, HelperText, TextInput as PaperInput, TouchableRipple } from 'react-native-paper';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppTheme } from './theme/ThemeProvider';
 import { radius, space, type, TypeRole } from './theme/tokens';
 import type { ReminderStatus } from '@/domain/models';
+import { MaterialSymbol, MaterialSymbolFill, type MaterialSymbolName } from './symbols';
 
 const IOS = Platform.OS === 'ios';
 
 /* ---------------- Icons ---------------- */
+/** One name, the native symbol on each platform: SF Symbols on iOS (HIG), Material Symbols on Android (M3). */
 const ICONS = {
-  calendar: { ios: 'calendar', android: 'event' },
+  calendar: { ios: 'calendar', android: 'calendar_today' },
   clock: { ios: 'clock', android: 'schedule' },
-  bell: { ios: 'bell', android: 'notifications-none' },
-  bellOff: { ios: 'bell.slash', android: 'notifications-off' },
+  bell: { ios: 'bell', android: 'notifications' },
+  bellOff: { ios: 'bell.slash', android: 'notifications_off' },
   check: { ios: 'checkmark', android: 'check' },
   close: { ios: 'xmark', android: 'close' },
   edit: { ios: 'pencil', android: 'edit' },
-  trash: { ios: 'trash', android: 'delete-outline' },
+  trash: { ios: 'trash', android: 'delete' },
   settings: { ios: 'gearshape', android: 'settings' },
-  chevron: { ios: 'chevron.right', android: 'chevron-right' },
-  sparkle: { ios: 'sparkles', android: 'auto-awesome' },
-  alert: { ios: 'exclamationmark.triangle', android: 'warning-amber' },
-  person: { ios: 'person.crop.circle', android: 'account-circle' },
+  chevron: { ios: 'chevron.right', android: 'chevron_right' },
+  expand: { ios: 'chevron.down', android: 'expand_more' },
+  sparkle: { ios: 'sparkles', android: 'auto_awesome' },
+  alert: { ios: 'exclamationmark.triangle', android: 'warning' },
+  person: { ios: 'person.crop.circle', android: 'account_circle' },
   globe: { ios: 'globe', android: 'public' },
-  location: { ios: 'mappin.and.ellipse', android: 'place' },
-  info: { ios: 'info.circle', android: 'info-outline' },
-} as const;
+  location: { ios: 'mappin.and.ellipse', android: 'location_on' },
+  info: { ios: 'info.circle', android: 'info' },
+  today: { ios: 'calendar', android: 'today' },
+  upcoming: { ios: 'calendar.badge.clock', android: 'event_upcoming' },
+  plus: { ios: 'plus', android: 'add' },
+  mic: { ios: 'mic', android: 'mic' },
+  send: { ios: 'arrow.up', android: 'arrow_upward' },
+  pause: { ios: 'pause.fill', android: 'pause' },
+} as const satisfies Record<string, { ios: string; android: MaterialSymbolName }>;
 export type IconName = keyof typeof ICONS;
 
-export function Icon({ name, size = 20, color }: { name: IconName; size?: number; color?: string }) {
+/** `filled` follows each platform's rule for selected tabs: SF `.fill` variant, Material Symbols FILL 1. */
+export function Icon({ name, size = 20, color, filled }: { name: IconName; size?: number; color?: string; filled?: boolean }) {
   const t = useAppTheme();
   const tint = color ?? t.c.muted;
+  const android = ICONS[name].android;
   if (IOS) {
+    const sf = filled && name === 'settings' ? 'gearshape.fill' : ICONS[name].ios;
     return (
       <SymbolView
-        name={ICONS[name].ios as SFSymbol}
+        name={sf as SFSymbol}
         size={size}
         tintColor={tint}
-        fallback={<MaterialIcons name={ICONS[name].android as never} size={size} color={tint} />}
+        weight="regular"
+        fallback={<MaterialSymbol name={android} size={size} color={tint} />}
       />
     );
   }
-  return <MaterialIcons name={ICONS[name].android as never} size={size} color={tint} />;
+  const Set = filled ? MaterialSymbolFill : MaterialSymbol;
+  return <Set name={android} size={size} color={tint} />;
 }
 
 /* ---------------- Text ---------------- */
@@ -99,9 +113,9 @@ export function Screen({ children, contentStyle }: { children: React.ReactNode; 
 export function Section({ title, footer, children, style }: { title?: string; footer?: string; children: React.ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useAppTheme();
   return (
-    <View style={[{ marginTop: space.xl, marginHorizontal: space.lg }, style]}>
+    <View style={[{ marginTop: IOS ? 20 : space.xl, marginHorizontal: space.lg }, style]}>
       {title ? (
-        <Txt kind={IOS ? 'footnote' : 'label'} color={IOS ? t.c.muted : t.c.primary} style={{ marginBottom: space.sm, marginLeft: IOS ? space.lg : 0 }}>
+        <Txt kind={IOS ? 'footnote' : 'label'} color={IOS ? t.c.muted : t.c.primary} style={{ marginBottom: IOS ? 6 : space.sm, marginLeft: IOS ? space.lg : 0 }}>
           {title}
         </Txt>
       ) : null}
@@ -147,7 +161,7 @@ export function Row({
   const t = useAppTheme();
   const color = destructive ? t.c.danger : t.c.ink;
   const body = (
-    <View style={[styles.row, { minHeight: IOS ? 44 : 56, paddingVertical: subtitle ? space.sm + 2 : space.sm }]}>
+    <View style={[styles.row, { minHeight: IOS ? 44 : subtitle ? 72 : 56, paddingVertical: subtitle ? space.sm + 2 : space.sm }]}>
       {icon ? (
         <View style={{ marginRight: space.md }}>
           <Icon name={icon} color={destructive ? t.c.danger : t.c.primary} />
@@ -169,7 +183,7 @@ export function Row({
         </Txt>
       ) : null}
       {right}
-      {onPress && IOS && !destructive ? <Icon name="chevron" size={14} color={t.c.muted} /> : null}
+      {onPress && IOS && !destructive ? <Icon name="chevron" size={13} color={`${t.c.muted}99`} /> : null}
     </View>
   );
   const sep = !last ? <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: t.c.separator, marginLeft: icon ? 52 : space.lg }} /> : null;
@@ -225,7 +239,7 @@ export function AppButton({
         loading={loading}
         textColor={variant === 'destructive' ? t.c.danger : undefined}
         style={[{ borderRadius: radius.lg }, style]}
-        contentStyle={{ minHeight: 48 }}
+        hitSlop={4}
         accessibilityHint={accessibilityHint}
       >
         {label}
@@ -369,6 +383,65 @@ export function StatusPill({ status }: { status: ReminderStatus }) {
         {STATUS_COPY[status]}
       </Txt>
     </View>
+  );
+}
+
+/* ---------------- Tab screens ---------------- */
+/** A tab's scrolling page with its own large title (HIG large title / Material 3 headline). */
+export function TabScreen({ title, subtitle, children, bottomInset = 96 }: { title: string; subtitle?: string; children: React.ReactNode; bottomInset?: number }) {
+  const t = useAppTheme();
+  const insets = useSafeAreaInsets();
+  return (
+    <ScrollView
+      style={{ flex: 1, backgroundColor: t.c.screenBg }}
+      contentContainerStyle={{ paddingTop: insets.top + (IOS ? 44 : space.lg), paddingBottom: bottomInset }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={{ marginHorizontal: space.lg }}>
+        <Txt kind="largeTitle" accessibilityRole="header">
+          {title}
+        </Txt>
+        {subtitle ? (
+          <Txt kind="subhead" color={t.c.muted} style={{ marginTop: 2 }}>
+            {subtitle}
+          </Txt>
+        ) : null}
+      </View>
+      {children}
+    </ScrollView>
+  );
+}
+
+/** The + button: Material 3 FAB on Android (56 dp, 16 dp from the edges); the same shape on iOS, as Todoist does. */
+export function Fab({ onPress, label }: { onPress: () => void; label: string }) {
+  const t = useAppTheme();
+  if (!IOS) {
+    return <PaperFab icon={({ size, color }) => <MaterialSymbol name="add" size={size} color={color} />} onPress={onPress} accessibilityLabel={label} style={{ position: 'absolute', right: space.lg, bottom: space.lg }} />;
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        position: 'absolute',
+        right: space.lg,
+        bottom: space.lg,
+        width: 56,
+        height: 56,
+        borderRadius: 28,
+        backgroundColor: t.c.primary,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: pressed ? 0.8 : 1,
+        shadowColor: t.c.primary,
+        shadowOpacity: 0.35,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 4 },
+      })}
+    >
+      <Icon name="plus" size={24} color={t.c.onPrimary} />
+    </Pressable>
   );
 }
 

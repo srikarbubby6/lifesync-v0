@@ -8,7 +8,7 @@ import { extractInterests } from '@/domain/interests';
 import { DEFAULT_REMINDER_OFFSETS, offsetLabel, REMINDER_OFFSET_CHOICES, UserProfile } from '@/domain/models';
 import { deviceTimeZone, isValidTimeZone } from '@/domain/time';
 import { useApp } from '@/state/AppProvider';
-import { AppButton, AppTextInput, ChipRow, ChoiceChip, Row, Screen, Section, Txt } from '@/ui/components';
+import { AppButton, AppTextInput, ChipRow, ChoiceChip, Row, Section, TabScreen, Txt } from '@/ui/components';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { space } from '@/ui/theme/tokens';
 import { config, isTestLoginMode } from '@/config';
@@ -40,7 +40,7 @@ export default function Settings() {
   const editor = (children: React.ReactNode) => <View style={{ padding: space.lg, paddingTop: space.sm }}>{children}</View>;
 
   return (
-    <Screen>
+    <TabScreen title="Settings" bottomInset={space.xxl * 2}>
       <Section title="What LifeSync knows" footer="Stored only on this phone. Suggestions use these settings from now on; plans you already confirmed don't change.">
         <Row title="Name" value={p.preferredName || 'Not set'} onPress={() => open('name', p.preferredName ?? '')} />
         {field === 'name' &&
@@ -137,7 +137,7 @@ export default function Settings() {
 
       <Section title="Notifications" footer={app.permission === 'denied' ? 'Notifications are off. Your plans are still saved, but reminders cannot alert you.' : 'Reminders are delivered by your phone, subject to Focus and battery settings.'}>
         <Row title="Status" icon="bell" value={app.permission === 'granted' ? 'On' : app.permission === 'denied' ? 'Off' : 'Not asked yet'} />
-        {app.permission === 'undetermined' ? <Row title="Allow notifications" onPress={() => app.requestNotificationPermission()} last /> : <Row title="Open system settings" onPress={() => Linking.openSettings()} last />}
+        {app.permission === 'undetermined' ? <Row title="Allow notifications" onPress={() => app.requestNotificationPermission()} last /> : <Row title="Open phone settings" onPress={() => Linking.openSettings()} last />}
       </Section>
 
       <Section title="Account" footer={config.mode === 'mock' ? 'Demo mode: sign-in and AI run on this phone with test data.' : isTestLoginMode() ? 'Test login: sign-in stays on this phone; plans are read by Claude through your test server.' : undefined}>
@@ -167,6 +167,6 @@ export default function Settings() {
       <Txt kind="footnote" color={t.c.muted} style={{ textAlign: 'center', marginTop: space.xl }}>
         LifeSync V0 prototype · only what you paste is analysed
       </Txt>
-    </Screen>
+    </TabScreen>
   );
 }

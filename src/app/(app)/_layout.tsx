@@ -1,43 +1,35 @@
-import { Platform, Pressable } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
-import { Icon } from '@/ui/components';
+/**
+ * Signed-in app: three tabs (Today, Upcoming, Settings), plus screens that open over them:
+ * the AI chat (pushed, with a back button), the plan sheet and the edit sheet (iOS form sheets,
+ * Android full-screen dialogs, as each platform's guidelines prefer).
+ */
+import { Platform } from 'react-native';
+import { Stack } from 'expo-router';
+import type { NativeStackNavigationOptions } from 'expo-router/native-stack';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 
-export const unstable_settings = { anchor: 'index' };
+export const unstable_settings = { anchor: '(tabs)' };
 
 export default function AppLayout() {
   const t = useAppTheme();
-  const router = useRouter();
   const ios = Platform.OS === 'ios';
+  const sheet: NativeStackNavigationOptions = ios
+    ? { presentation: 'formSheet', sheetAllowedDetents: [0.92], sheetGrabberVisible: true, sheetCornerRadius: 16 }
+    : { presentation: 'modal' };
   return (
     <Stack
       screenOptions={{
         headerShadowVisible: false,
         headerTintColor: t.c.primary,
         headerTitleStyle: { color: t.c.ink },
-        headerLargeTitleStyle: { color: t.c.ink },
         headerStyle: ios ? undefined : { backgroundColor: t.c.bg },
         contentStyle: { backgroundColor: t.c.screenBg },
       }}
     >
-      <Stack.Screen
-        name="index"
-        options={{
-          title: 'LifeSync',
-          headerLargeTitle: ios,
-          headerRight: () => (
-            <Pressable onPress={() => router.push('/settings')} accessibilityRole="button" accessibilityLabel="Settings" hitSlop={12} style={{ padding: 6 }}>
-              <Icon name="settings" size={22} color={ios ? t.c.primary : t.c.ink} />
-            </Pressable>
-          ),
-        }}
-      />
-      <Stack.Screen name="event/[id]" options={{ title: 'Plan', headerBackTitle: 'Back' }} />
-      <Stack.Screen name="settings" options={{ title: 'Settings', headerLargeTitle: ios }} />
-      <Stack.Screen
-        name="proposal-edit"
-        options={{ title: 'Edit plan', presentation: ios ? 'formSheet' : 'modal', sheetAllowedDetents: ios ? [0.75, 1] : undefined, sheetGrabberVisible: ios }}
-      />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Today' }} />
+      <Stack.Screen name="chat" options={{ title: 'LifeSync', headerBackTitle: 'Today' }} />
+      <Stack.Screen name="event/[id]" options={{ title: 'Plan', ...sheet }} />
+      <Stack.Screen name="proposal-edit" options={{ title: 'Edit plan', ...sheet }} />
     </Stack>
   );
 }

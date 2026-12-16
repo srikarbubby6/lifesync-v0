@@ -1,30 +1,35 @@
 /**
- * Event detail (PRD step 10): view, intentionally edit or delete a confirmed plan.
- * F10 user-scoped storage; F11 reminder status, retry, and reconciliation after edit/delete.
+ * Plan sheet (PRD step 10, F10–F11): every detail of a confirmed plan is editable in place.
+ * Date and time use the platform pickers, so any minute works (6:07, 6:43…). Nothing changes
+ * until Done (iOS) / Save (Android); then reminders are rescheduled to match.
+ * iOS: form sheet with Close and Done (HIG). Android: Material 3 full-screen dialog with Close and Save.
  */
 import React, { useCallback, useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
-import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Alert, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { deleteEvent, getEvent, listReminders, updateEvent } from '@/data/repos';
 import { Event, offsetLabel, Reminder, REMINDER_OFFSET_CHOICES } from '@/domain/models';
-import { formatDateLong, formatTime12, LocalDate, LocalTime, toLocalDate, toLocalTime, zonedToInstant, zoneLabel, formatInstant } from '@/domain/time';
 import { tidyTitle } from '@/domain/proposal';
+import { formatInstant, LocalDate, LocalTime, toLocalDate, toLocalTime, zonedToInstant, zoneLabel } from '@/domain/time';
 import { cancelNative, rescheduleEvent } from '@/notifications/reminderService';
 import { useApp } from '@/state/AppProvider';
-import { AppButton, AppTextInput, ChipRow, ChoiceChip, Notice, Row, Screen, Section, StatusPill, Txt } from '@/ui/components';
+import { AppButton, AppTextInput, ChipRow, ChoiceChip, Icon, Notice, Row, Screen, Section, StatusPill, Txt } from '@/ui/components';
 import { DateTimeRows } from '@/ui/DateTimeField';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
-import { space } from '@/ui/theme/tokens';
+import { space, type } from '@/ui/theme/tokens';
 
-export default function EventDetail() {
+const IOS = Platform.OS === 'ios';
+const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+export default function PlanSheet() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const app = useApp();
   const { db, session, port } = app;
   const t = useAppTheme();
   const router = useRouter();
+  const userId = session!.userId;
   const [event, setEvent] = useState<Event | null | undefined>(undefined);
   const [reminders, setReminders] = useState<Reminder[]>([]);
-  const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState('');
   const [date, setDate] = useState<LocalDate>('');
   const [time, setTime] = useState<LocalTime>('');
@@ -32,12 +37,19 @@ export default function EventDetail() {
   const [location, setLocation] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
-  const userId = session!.userId;
 
   const load = useCallback(async () => {
     const e = await getEvent(db, userId, id);
     setEvent(e);
-    if (e) setReminders(await listReminders(db, userId, e.eventId));
+    if (!e) return;
+    const rs = await listReminders(db, userId, e.eventId);
+    setReminders(rs);
+    setTitle(e.title);
+    setDate(toLocalDate(e.startInstant, e.timeZone));
+    setTime(toLocalTime(e.startInstant, e.timeZone));
+    setOffsets(rs.map((r) => r.offsetMinutes));
+    setLocation(e.location ?? '');
+    setError(null);
   }, [db, userId, id]);
 
   useFocusEffect(
@@ -46,47 +58,37 @@ export default function EventDetail() {
     }, [load]),
   );
 
-  if (event === undefined) return <Screen>{null}</Screen>;
-  if (event === null) {
-    return (
-      <Screen>
-        <View style={{ margin: space.lg }}>
-          <Notice title="Plan not found" body="It may have been deleted." />
-        </View>
-      </Screen>
-    );
-  }
+  const dirty =
+    !!event &&
+    (title.trim() !== event.title ||
+      date !== toLocalDate(event.startInstant, event.timeZone) ||
+      time !== toLocalTime(event.startInstant, event.timeZone) ||
+      (location.trim() || null) !== (event.location ?? null) ||
+      !sameSet(offsets, reminders.map((r) => r.offsetMinutes)));
 
-  const startEdit = () => {
-    setTitle(event.title);
-    setDate(toLocalDate(event.startInstant, event.timeZone));
-    setTime(toLocalTime(event.startInstant, event.timeZone));
-    setOffsets(reminders.map((r) => r.offsetMinutes));
-    setLocation(event.location ?? '');
-    setError(null);
-    setEditing(true);
-  };
-
-  async function save() {
+  async function done() {
+    if (!event) return router.back();
+    if (!dirty) return router.back();
     if (!title.trim()) return setError('Add a short name for the plan.');
-    const startInstant = zonedToInstant(date, time, event!.timeZone);
+    const startInstant = zonedToInstant(date, time, event.timeZone);
     if (startInstant <= Date.now()) return setError('Pick a time in the future.');
     setSaving(true);
-    const updated = await updateEvent(db, userId, event!.eventId, { title: tidyTitle(title), startInstant, location: location.trim() || null }, Date.now());
-    if (updated) await rescheduleEvent(db, port, userId, updated, offsets, Date.now());
+    const now = Date.now();
+    const updated = await updateEvent(db, userId, event.eventId, { title: tidyTitle(title), startInstant, location: location.trim() || null }, now);
+    if (updated) await rescheduleEvent(db, port, userId, updated, offsets, now);
     setSaving(false);
-    setEditing(false);
-    await load();
+    router.back();
   }
 
   function confirmDelete() {
-    Alert.alert('Delete this plan?', `${event!.title} and its reminders will be removed. This can't be undone.`, [
+    if (!event) return;
+    Alert.alert('Delete this plan?', `${event.title} and its reminders will be removed. This can't be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          const removed = await deleteEvent(db, userId, event!.eventId);
+          const removed = await deleteEvent(db, userId, event.eventId);
           await cancelNative(port, removed ?? []);
           router.back();
         },
@@ -94,74 +96,96 @@ export default function EventDetail() {
     ]);
   }
 
-  const date0 = toLocalDate(event.startInstant, event.timeZone);
-  const time0 = toLocalTime(event.startInstant, event.timeZone);
-  const needsRetry = reminders.some((r) => (r.status === 'pending' || r.status === 'failed') && r.triggerInstant > Date.now());
+  const header = (
+    <Stack.Screen
+      options={{
+        title: IOS ? 'Plan' : 'Edit plan',
+        headerLeft: () => (
+          <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Close" hitSlop={10} style={{ padding: 6 }}>
+            <Icon name="close" size={IOS ? 20 : 24} color={t.c.ink} />
+          </Pressable>
+        ),
+        headerRight: () => (
+          <Pressable onPress={done} disabled={saving} accessibilityRole="button" hitSlop={10} style={{ padding: 6, opacity: saving ? 0.4 : 1 }}>
+            <Txt kind="headline" color={t.c.primary}>
+              {IOS ? 'Done' : 'Save'}
+            </Txt>
+          </Pressable>
+        ),
+      }}
+    />
+  );
 
-  if (editing) {
+  if (event === undefined) return <Screen>{header}</Screen>;
+  if (event === null) {
     return (
       <Screen>
-        <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-          <AppTextInput label="Title" value={title} onChangeText={(v) => { setTitle(v); setError(null); }} maxLength={80} error={error} />
-        </View>
-        <Section title="When">
-          <DateTimeRows date={date} time={time} minimumDate={new Date(Date.now() - 60_000)} onChange={(v) => { setDate(v.date); setTime(v.time); setError(null); }} />
-        </Section>
-        <Section title="Reminders">
-          <View style={{ padding: space.lg, paddingBottom: space.sm }}>
-            <ChipRow>
-              {[...REMINDER_OFFSET_CHOICES].reverse().map((o) => (
-                <ChoiceChip key={o} label={offsetLabel(o)} selected={offsets.includes(o)} onPress={() => setOffsets((c) => (c.includes(o) ? c.filter((x) => x !== o) : [...c, o]))} />
-              ))}
-            </ChipRow>
-          </View>
-        </Section>
-        <View style={{ marginHorizontal: space.lg, marginTop: space.xl }}>
-          <AppTextInput label="Location (optional)" value={location} onChangeText={setLocation} maxLength={120} />
-        </View>
-        <View style={{ marginHorizontal: space.lg, marginTop: space.xl, gap: space.sm }}>
-          <AppButton label="Save changes" onPress={save} loading={saving} />
-          <AppButton label="Cancel" variant="text" onPress={() => setEditing(false)} />
+        {header}
+        <View style={{ margin: space.lg }}>
+          <Notice title="Plan not found" body="It may have been deleted." />
         </View>
       </Screen>
     );
   }
 
+  const zone = zoneLabel(event.timeZone, zonedToInstant(date, time, event.timeZone));
+  const needsRetry = reminders.some((r) => (r.status === 'pending' || r.status === 'failed') && r.triggerInstant > Date.now());
+  const toggle = (o: number) => setOffsets((c) => (c.includes(o) ? c.filter((x) => x !== o) : [...c, o]));
+
   return (
     <Screen>
-      <View style={{ marginHorizontal: space.lg, marginTop: space.lg }}>
-        <Txt kind="largeTitle" accessibilityRole="header">{event.title}</Txt>
-        <Txt kind="body" color={t.c.muted} style={{ marginTop: space.xs }}>
-          {formatDateLong(date0)} · {formatTime12(time0)} {zoneLabel(event.timeZone, event.startInstant)}
+      {header}
+      <View style={{ marginHorizontal: space.lg, marginTop: space.md }}>
+        <TextInput
+          value={title}
+          onChangeText={(v) => {
+            setTitle(v);
+            setError(null);
+          }}
+          maxLength={80}
+          accessibilityLabel="Plan title"
+          style={[type.title, { color: t.c.ink, paddingVertical: 4 }]}
+        />
+        <Txt kind="footnote" color={error ? t.c.danger : t.c.muted}>
+          {error ?? `Tap any detail to change it. Times are in ${zone}.`}
         </Txt>
       </View>
-      <Section title="Details">
-        <Row title="Date" icon="calendar" value={formatDateLong(date0)} />
-        <Row title="Time" icon="clock" value={`${formatTime12(time0)} ${zoneLabel(event.timeZone, event.startInstant)}`} last={!event.location && !event.duration} />
-        {event.duration ? <Row title="Duration" icon="clock" value={`${event.duration} min`} last={!event.location} /> : null}
-        {event.location ? <Row title="Location" icon="location" value={event.location} last /> : null}
+
+      <Section title="When">
+        <DateTimeRows date={date} time={time} minimumDate={new Date(Date.now() - 60_000)} onChange={(v) => { setDate(v.date); setTime(v.time); setError(null); }} />
       </Section>
-      <Section title="Reminders" footer={app.permission === 'denied' ? 'Notifications are off for LifeSync, so these reminders cannot alert you.' : undefined}>
-        {reminders.length === 0 ? <Row title="No reminders" icon="bellOff" last /> : null}
-        {reminders.map((r, i) => (
-          <Row
-            key={r.reminderId}
-            title={offsetLabel(r.offsetMinutes)}
-            subtitle={formatInstant(r.triggerInstant, event.timeZone)}
-            icon="bell"
-            right={<StatusPill status={r.status} />}
-            last={i === reminders.length - 1}
-          />
-        ))}
+
+      <Section
+        title="Reminders"
+        footer={app.permission === 'denied' ? 'Notifications are off for LifeSync, so these reminders cannot alert you.' : dirty ? 'Reminders are rescheduled when you save.' : undefined}
+      >
+        {!dirty
+          ? reminders.map((r) => (
+              <Row key={r.reminderId} title={offsetLabel(r.offsetMinutes)} subtitle={formatInstant(r.triggerInstant, event.timeZone)} icon={r.status === 'skipped_past' ? 'bellOff' : 'bell'} right={<StatusPill status={r.status} />} />
+            ))
+          : null}
+        <View style={{ padding: space.lg, paddingBottom: space.sm }}>
+          <ChipRow>
+            {[...REMINDER_OFFSET_CHOICES].reverse().map((o) => (
+              <ChoiceChip key={o} label={offsetLabel(o)} selected={offsets.includes(o)} onPress={() => toggle(o)} />
+            ))}
+          </ChipRow>
+        </View>
       </Section>
+
+      <View style={{ marginHorizontal: space.lg, marginTop: space.xl }}>
+        <AppTextInput label="Location (optional)" value={location} onChangeText={setLocation} maxLength={120} />
+      </View>
+
       {needsRetry ? (
         <View style={{ marginHorizontal: space.lg, marginTop: space.lg, gap: space.sm }}>
           {app.permission === 'denied' ? <AppButton label="Open Settings" variant="tonal" onPress={() => Linking.openSettings()} /> : null}
           <AppButton label="Retry reminders" variant="text" onPress={async () => { await app.retryReminders(); await load(); }} />
         </View>
       ) : null}
+
       <View style={{ marginHorizontal: space.lg, marginTop: space.xl, gap: space.sm }}>
-        <AppButton label="Edit plan" variant="tonal" onPress={startEdit} />
+        {dirty ? <AppButton label={IOS ? 'Save changes' : 'Save'} onPress={done} loading={saving} /> : null}
         <AppButton label="Delete plan" variant="destructive" onPress={confirmDelete} />
       </View>
     </Screen>

@@ -49,16 +49,16 @@ The thin AI service from PRD p.10 is a Python FastAPI app in `server/`: it check
 |---|---|---|
 | F01 | Authentication (Supabase email one-time code; mock in demo mode) | `src/auth/authService.ts`, `src/auth/secureStorage.ts`, `src/app/(auth)/*`, `src/state/AppProvider.tsx` |
 | F02 | Personalized onboarding (hybrid, skippable, review before save) | `src/app/onboarding.tsx`, `src/domain/interests.ts` |
-| F03 | Profile & preferences (editable, reset, delete) | `src/app/(app)/settings.tsx`, `src/data/repos.ts` |
+| F03 | Profile & preferences (editable, reset, delete) | `src/app/(app)/(tabs)/settings.tsx`, `src/data/repos.ts` |
 | F04 | AI context builder (data minimisation) | `src/ai/contextBuilder.ts` |
-| F05 | Natural-language input (empty/length checks, retry keeps input) | `src/app/(app)/index.tsx`, `src/ai/client.ts` |
+| F05 | Natural-language input in the AI chat (empty/length checks, retry) | `src/app/(app)/chat.tsx`, `src/ai/client.ts` |
 | F06 | Intent detection | `server/app/` (Python AI service), `src/ai/mockProvider.ts`, `src/ai/schema.ts` |
 | F07 | Event extraction (schema-bound, zone-aware) | same as F06, plus `src/domain/parse.ts`, `src/domain/time.ts` |
-| F08 | Clarification & validation (one question at a time) | `src/domain/proposal.ts`, `src/ui/assistant/ClarifyCard.tsx` |
+| F08 | Clarification & validation (one question at a time, tap or type the answer) | `src/domain/proposal.ts`, `src/domain/chatAnswer.ts`, `src/app/(app)/chat.tsx` |
 | F09 | Confirmation (Confirm / Edit / Discard, revision-bound, idempotent) | `src/ui/assistant/ProposalCard.tsx`, `src/app/(app)/proposal-edit.tsx`, `src/services/assistant.ts` |
-| F10 | Event storage (SQLite, ownership, no duplicates) | `src/data/db.ts`, `src/data/repos.ts`, `src/app/(app)/event/[id].tsx` |
+| F10 | Event storage (SQLite, ownership, no duplicates); plan sheet editable in place, any minute | `src/data/db.ts`, `src/data/repos.ts`, `src/app/(app)/event/[id].tsx` |
 | F11 | Reminders (deterministic triggers, status, reconcile) | `src/domain/reminders.ts`, `src/notifications/*` |
-| F12 | Upcoming schedule (ordered, empty/error states) | `src/app/(app)/index.tsx` |
+| F12 | Today and Upcoming tabs (ordered, week strip, empty states); schedule questions answered on the phone | `src/app/(app)/(tabs)/index.tsx`, `src/app/(app)/(tabs)/upcoming.tsx`, `src/domain/scheduleQuery.ts` |
 
 Data model (PRD p.10): `UserProfile`, `EventDraft`, `Event`, `Reminder` in `src/domain/models.ts` and `src/data/db.ts`.
 

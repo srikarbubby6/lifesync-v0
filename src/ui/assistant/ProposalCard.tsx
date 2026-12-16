@@ -4,7 +4,7 @@
  * The card is clearly marked as a suggestion until confirmed.
  */
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { Platform, StyleProp, View, ViewStyle } from 'react-native';
 import { offsetLabel } from '@/domain/models';
 import type { Proposal } from '@/domain/proposal';
 import { formatDateLong, formatTime12, toLocalTime, zoneLabel } from '@/domain/time';
@@ -19,6 +19,7 @@ export function ProposalCard({
   onDiscard,
   confirming,
   note,
+  style,
 }: {
   proposal: Proposal;
   onConfirm: () => void;
@@ -26,6 +27,8 @@ export function ProposalCard({
   onDiscard: () => void;
   confirming?: boolean;
   note?: string | null;
+  /** Overrides the page margins, e.g. inside a chat reply. */
+  style?: StyleProp<ViewStyle>;
 }) {
   const t = useAppTheme();
   const zone = zoneLabel(proposal.timeZone, proposal.startInstant);
@@ -39,15 +42,18 @@ export function ProposalCard({
   );
   return (
     <View
-      style={{
-        marginHorizontal: space.lg,
-        marginTop: space.lg,
-        padding: space.lg,
-        borderRadius: Platform.OS === 'ios' ? radius.md : radius.lg,
-        backgroundColor: t.c.cardBg,
-        borderWidth: 1,
-        borderColor: t.c.primary,
-      }}
+      style={[
+        {
+          marginHorizontal: space.lg,
+          marginTop: space.lg,
+          padding: space.lg,
+          borderRadius: Platform.OS === 'ios' ? radius.md : radius.lg,
+          backgroundColor: t.c.cardBg,
+          borderWidth: 1,
+          borderColor: t.c.primary,
+        },
+        style,
+      ]}
       accessibilityLabel={`Suggested plan: ${proposal.title}, ${formatDateLong(proposal.date)} at ${formatTime12(proposal.time)}. Not saved yet.`}
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -70,7 +76,7 @@ export function ProposalCard({
       {proposal.reminders.map((r) =>
         r.schedulable
           ? line('bell', `${formatTime12(toLocalTime(r.triggerInstant, proposal.timeZone))} · ${offsetLabel(r.offsetMinutes)}`)
-          : line('bell', `${offsetLabel(r.offsetMinutes)}: can't be scheduled, that time has passed`, true),
+          : line('bell', `${offsetLabel(r.offsetMinutes)} · time has passed`, true),
       )}
       {note ? (
         <Txt kind="subhead" color={t.c.warning} style={{ marginTop: space.md }}>
