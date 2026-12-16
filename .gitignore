@@ -21,3 +21,6 @@ supabase/.temp/
 .venv/
 __pycache__/
 .pytest_cache/
+
+# Local test logs (may contain test messages)
+local-logs/

@@ -19,6 +19,8 @@ export interface EvalItem {
   time?: string | null;
   timeCandidates?: string[];
   candidates?: number;
+  /** Other intents that are also safe and correct for this message (nothing is saved either way). */
+  alsoAccept?: Intent[];
   tags: string[];
 }
 export interface EvalSet {
@@ -89,7 +91,8 @@ export async function runEval(set: EvalSet, provider: AIProvider, accessToken: s
       }
       fieldsOk = titleOk && dateOk && timeOk;
     }
-    const intentOk = a.intent === item.intent && (item.candidates === undefined || a.candidateCount === item.candidates);
+    const intentMatch = a.intent === item.intent || (item.alsoAccept ?? []).includes(a.intent);
+    const intentOk = intentMatch && (item.candidates === undefined || a.candidateCount === item.candidates);
 
     if (gap) {
       r.knownGap.total++;
@@ -97,7 +100,7 @@ export async function runEval(set: EvalSet, provider: AIProvider, accessToken: s
       continue;
     }
     r.gated++;
-    conf[item.intent][a.intent]++;
+    conf[item.intent][intentMatch ? item.intent : a.intent]++;
     if (intentOk) r.intentCorrect++;
     if (!intentOk || !fieldsOk) {
       r.failures.push({

@@ -6,7 +6,7 @@
 import 'react-native-url-polyfill/auto';
 import { AppState } from 'react-native';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
-import { config, isLiveConfigured } from '@/config';
+import { config, isLiveConfigured, isTestLoginMode } from '@/config';
 import { chunkedSecureStorage } from './secureStorage';
 
 export interface Session {
@@ -48,7 +48,10 @@ function hash(s: string): string {
   return (h >>> 0).toString(16);
 }
 
-export function createMockAuth(storage = chunkedSecureStorage): AuthService {
+/** The only token the Python AI service accepts for test login (LIFESYNC_ALLOW_MOCK_AUTH=true). */
+export const TEST_LOGIN_TOKEN = 'mock-token';
+
+export function createMockAuth(storage = chunkedSecureStorage, fixedToken: string | null = null): AuthService {
   const listeners = new Set<(s: Session | null) => void>();
   const emit = (s: Session | null) => listeners.forEach((l) => l(s));
   return {
@@ -65,7 +68,7 @@ export function createMockAuth(storage = chunkedSecureStorage): AuthService {
       if (!isValidEmail(email)) return { ok: false, error: 'invalid_email' };
       if (code.trim() !== MOCK_CODE) return { ok: false, error: 'invalid_code' };
       const e = email.trim().toLowerCase();
-      const session: Session = { userId: `mock_${hash(e)}`, email: e, accessToken: `mock-token-${hash(e)}` };
+      const session: Session = { userId: `mock_${hash(e)}`, email: e, accessToken: fixedToken ?? `mock-token-${hash(e)}` };
       await storage.setItem(MOCK_KEY, JSON.stringify(session));
       emit(session);
       return { ok: true, session };
@@ -142,6 +145,8 @@ export function createSupabaseAuth(): AuthService {
 }
 
 export function getAuthService(): AuthService {
+  // Local testing without Supabase: on-phone login, real Claude through the Python service.
+  if (isTestLoginMode()) return createMockAuth(chunkedSecureStorage, TEST_LOGIN_TOKEN);
   if (config.mode === 'live') {
     if (!isLiveConfigured()) {
       const mock = createMockAuth();

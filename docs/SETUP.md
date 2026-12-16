@@ -63,6 +63,29 @@ EXPO_PUBLIC_AI_BASE_URL=http://192.168.1.20:8000   # your Mac's IP, or your depl
 
 Restart with `npx expo start --clear`.
 
+## 4b. Test login: real Claude on your phones without Supabase
+
+Use this while Supabase can't be reached (see risk R09 in `docs/RISKS.md`). Sign-in stays on the phone (any email,
+code `123456`), and plans are read by real Claude through the Python service on your Mac. **Local testing only.**
+
+1. Start the AI service so phones on your Wi-Fi can reach it (in `server/`, with `.env` holding
+   `LIFESYNC_ALLOW_MOCK_AUTH=true`):
+   ```bash
+   source .venv/bin/activate && set -a && source .env && set +a && uvicorn app.main:app --host 0.0.0.0 --port 8000
+   ```
+2. Find your Mac's Wi-Fi address: `ipconfig getifaddr en0` (for example `192.168.1.20`).
+3. In the app's `.env` (project root):
+   ```
+   EXPO_PUBLIC_LIFESYNC_MODE=live
+   EXPO_PUBLIC_LIFESYNC_TEST_LOGIN=true
+   EXPO_PUBLIC_AI_BASE_URL=http://192.168.1.20:8000
+   ```
+4. `npx expo start --clear`, then scan the QR code with Expo Go (Android) or the Camera app (iPhone).
+   Phone and Mac must be on the same Wi-Fi.
+
+Settings shows "Test login" so you always know which mode you're in. Never set `EXPO_PUBLIC_LIFESYNC_TEST_LOGIN`
+or `LIFESYNC_ALLOW_MOCK_AUTH` in a build or server for real users.
+
 ## 5. Physical-device checks (PRD release gates, p.11)
 
 Run these on a real Android phone **and** a real iPhone. Record the results: they can't be verified from code alone.
@@ -86,6 +109,15 @@ npx tsx scripts/eval-token.ts test-user@example.com      # prints LIFESYNC_EVAL_
 export LIFESYNC_EVAL_ACCESS_TOKEN=...
 npm run eval:ai -- --live
 ```
+
+Without Supabase (test login), run the AI service with `LIFESYNC_ALLOW_MOCK_AUTH=true`, then:
+
+```bash
+EXPO_PUBLIC_LIFESYNC_MODE=live EXPO_PUBLIC_AI_BASE_URL=http://localhost:8000 LIFESYNC_EVAL_ACCESS_TOKEN=mock-token npm run eval:ai -- --live
+```
+
+With test login only, the service uses the eval's own date (24 Nov 2026, the date the messages were labelled
+against) instead of today, so "5 Dec" is still in the future. Real users always get the server clock.
 
 The same 66 labelled messages run through the deployed function and the app's own validation. The command exits non-zero if intent accuracy is below 90% or any ambiguous time is filled in by guesswork.
 

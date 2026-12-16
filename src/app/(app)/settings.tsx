@@ -11,7 +11,7 @@ import { useApp } from '@/state/AppProvider';
 import { AppButton, AppTextInput, ChipRow, ChoiceChip, Row, Screen, Section, Txt } from '@/ui/components';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { space } from '@/ui/theme/tokens';
-import { config } from '@/config';
+import { config, isTestLoginMode } from '@/config';
 
 type Field = 'name' | 'zone' | 'reminders' | 'interests' | 'hours' | 'profession' | null;
 const HOURS = [
@@ -140,7 +140,7 @@ export default function Settings() {
         {app.permission === 'undetermined' ? <Row title="Allow notifications" onPress={() => app.requestNotificationPermission()} last /> : <Row title="Open system settings" onPress={() => Linking.openSettings()} last />}
       </Section>
 
-      <Section title="Account" footer={config.mode === 'mock' ? 'Demo mode: sign-in and AI run on this phone with test data.' : undefined}>
+      <Section title="Account" footer={config.mode === 'mock' ? 'Demo mode: sign-in and AI run on this phone with test data.' : isTestLoginMode() ? 'Test login: sign-in stays on this phone; plans are read by Claude through your test server.' : undefined}>
         <Row title="Signed in as" value={app.session?.email} icon="person" />
         <Row
           title="Reset preferences to defaults"

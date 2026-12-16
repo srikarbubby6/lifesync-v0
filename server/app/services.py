@@ -23,6 +23,8 @@ class UpstreamError(Exception):
 
 
 # ---------- F01: who is calling ----------
+MOCK_USER = "mock-user"  # only ever returned when LIFESYNC_ALLOW_MOCK_AUTH=true (local testing)
+
 async def verify_user(client: httpx.AsyncClient, settings: Settings, auth_header: str) -> str | None:
     """Return the Supabase user id for a valid access token, else None.
 
@@ -33,7 +35,7 @@ async def verify_user(client: httpx.AsyncClient, settings: Settings, auth_header
     if not token:
         return None
     if settings.allow_mock_auth and token == "mock-token":
-        return "mock-user"
+        return MOCK_USER
     if not settings.supabase_url or not settings.supabase_anon_key:
         return None
     try:
@@ -72,6 +74,15 @@ class RateLimiter:
 
 
 # ---------- F04: context the model sees ----------
+def parse_instant(value: str) -> datetime | None:
+    """ISO 8601 instant with a zone (e.g. 2026-11-24T08:30:00Z) -> aware datetime, else None."""
+    try:
+        dt = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (ValueError, AttributeError):
+        return None
+    return dt if dt.tzinfo else None
+
+
 def server_context(context: dict[str, Any], now: datetime | None = None) -> dict[str, Any]:
     """Replace the app's clock with the server clock; keep only the user's time zone.
 

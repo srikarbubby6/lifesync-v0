@@ -27,7 +27,9 @@ from pydantic import ValidationError
 
 from .config import Settings
 from .models import AnalysisModel, AnalyzeRequest
-from .services import RateLimiter, UpstreamError, call_claude, server_context, user_tag, verify_user
+from .services import (
+    MOCK_USER, RateLimiter, UpstreamError, call_claude, parse_instant, server_context, user_tag, verify_user,
+)
 
 log = logging.getLogger("lifesync.ai")
 if not log.handlers:  # show sanitized diagnostics in the uvicorn terminal
@@ -89,7 +91,12 @@ def create_app(
         except ValidationError:
             return _error("invalid_request", 400)
 
-        context = server_context(req.context.model_dump(), clock() if clock else None)
+        now = clock() if clock else None
+        if user_id == MOCK_USER:
+            # Local testing only (mock login must be switched on): the eval pins "now" to the date
+            # its messages were labelled against. Real users always get the server clock.
+            now = parse_instant(req.context.referenceInstant) or now
+        context = server_context(req.context.model_dump(), now)
 
         # One retry if Claude's output fails the schema; then fail safely (nothing is saved).
         for attempt in (1, 2):
@@ -105,8 +112,10 @@ def create_app(
                 continue
             try:
                 analysis = AnalysisModel.model_validate(raw)
-            except ValidationError:
-                _event(evt="schema_reject", user=tag, attempt=attempt)
+            except ValidationError as ve:
+                # Field names and error kinds only, never the values.
+                bad = [f"{'.'.join(map(str, er['loc']))}:{er['type']}" for er in ve.errors()][:6]
+                _event(evt="schema_reject", user=tag, attempt=attempt, fields=bad)
                 continue
             _event(
                 evt="analysis", user=tag, attempt=attempt, model=settings.claude_model,

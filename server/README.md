@@ -20,6 +20,7 @@ App ◀────────────────────────�
 | Authenticated requests, secrets server-side | `app/services.py` → `verify_user`, `app/config.py` |
 | Rate limits, sanitized diagnostics | `app/services.py` → `RateLimiter`, `app/main.py` → `_event` (no message text, no user id) |
 | R08 prompt injection | message fenced as untrusted data; the model has no tools that act |
+| R09 Supabase unreachable in India | test login for local testing only; see `docs/RISKS.md` |
 
 Error responses match the app's client exactly: `400 invalid_request`, `401 unauthorized`, `429 rate_limited`, `500 server_misconfigured`, `502 invalid_model_output`, `504 timeout`.
 

@@ -205,3 +205,54 @@ def test_bad_key_or_unknown_model_fails_fast_as_misconfigured(status):
         r = post(c)
     assert r.status_code == 500 and r.json() == {"error": "server_misconfigured"}
     assert len(fake.claude_calls) == 1
+
+
+def test_missing_optional_fields_default_to_null_not_invented():
+    fake = Fake(outputs=[{"intent": "ordinary_or_past", "pastReference": True}])
+    with client(fake) as c:
+        r = post(c)
+    a = r.json()["analysis"]
+    assert r.status_code == 200 and a["localDate"] is None and a["localTime"] is None and a["timeCandidates"] == []
+
+
+def test_blank_strings_and_single_digit_hours_are_normalised():
+    fake = Fake(outputs=[{**GOOD, "title": "", "location": " ", "localTime": "6:00", "timeCandidates": ["6:00", "18:00"]}])
+    with client(fake) as c:
+        a = post(c).json()["analysis"]
+    assert a["title"] is None and a["location"] is None and a["localTime"] == "06:00" and a["timeCandidates"] == ["06:00", "18:00"]
+
+
+def test_schema_reject_log_names_fields_without_values(caplog):
+    caplog.set_level(logging.INFO, logger="lifesync.ai")
+    fake = Fake(outputs=[{**GOOD, "localTime": "6 AM"}, GOOD])
+    with client(fake) as c:
+        post(c)
+    assert "localTime:string_pattern_mismatch" in caplog.text and "6 AM" not in caplog.text
+
+
+def _sent_context(fake: Fake) -> dict:
+    text = fake.claude_calls[0]["messages"][0]["content"]
+    return json.loads(text.split("Context (trusted):\n", 1)[1].split("\n\n", 1)[0])
+
+
+def test_mock_login_may_pin_the_clock_for_the_eval():
+    ctx = {**CONTEXT, "referenceInstant": "2026-11-24T08:30:00Z"}
+    fake = Fake()
+    with client(fake, allow_mock_auth=True) as c:
+        r = post(c, body={"text": "Cricket tomorrow at 6 AM", "context": ctx}, token="mock-token")
+    assert r.status_code == 200 and _sent_context(fake)["localDate"] == "2026-11-24"
+
+
+def test_real_users_cannot_pin_the_clock():
+    ctx = {**CONTEXT, "referenceInstant": "2030-06-01T00:00:00Z"}
+    fake = Fake()
+    with client(fake, allow_mock_auth=True) as c:
+        post(c, body={"text": "Cricket tomorrow at 6 AM", "context": ctx})  # real token
+    assert _sent_context(fake)["referenceInstant"] == "2026-11-24T08:30:00Z"  # server clock (FIXED_NOW)
+
+
+def test_prompt_asks_for_one_value_per_field_on_multi_plans():
+    fake = Fake()
+    with client(fake) as c:
+        post(c)
+    assert "FIRST plan only" in fake.claude_calls[0]["system"] and "exactly one" in fake.claude_calls[0]["system"]
