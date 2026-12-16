@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { AUTH_ERROR_COPY, isValidCode } from '@/auth/authService';
 import { useApp } from '@/state/AppProvider';
+import { MAX_CONTENT_WIDTH } from '@/ui/platform';
 import { AppButton, AppTextInput, Txt } from '@/ui/components';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { space } from '@/ui/theme/tokens';
@@ -46,7 +47,7 @@ export default function Verify() {
 
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: t.c.screenBg }}>
-      <ScrollView contentContainerStyle={{ padding: space.xl }} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={{ padding: space.xl, width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }} keyboardShouldPersistTaps="handled">
         <Txt kind="body" color={t.c.muted} style={{ marginBottom: space.xl }}>
           We sent a code to <Txt kind="body" style={{ fontWeight: '600' }}>{email}</Txt>. It expires after a few minutes.
         </Txt>

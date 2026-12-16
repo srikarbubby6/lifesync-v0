@@ -69,7 +69,7 @@ export function zonedParts(instant: number, timeZone: string): ZonedParts {
   };
 }
 
-function offsetMs(instant: number, timeZone: string): number {
+export function offsetMs(instant: number, timeZone: string): number {
   const p = zonedParts(instant, timeZone);
   const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute);
   const truncated = instant - (instant % 60000);

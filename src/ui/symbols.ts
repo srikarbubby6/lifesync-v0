@@ -1,6 +1,6 @@
 /**
  * Android icons: Google's Material Symbols Outlined (weight 400, grade 0, 24 dp optical size),
- * cut down to the 24 glyphs LifeSync uses so they load instantly in Expo Go.
+ * cut down to the 25 glyphs LifeSync uses so they load instantly in Expo Go.
  * Built from the official variable font (Apache 2.0, see assets/fonts/MaterialSymbols-LICENSE.txt):
  * LifeSyncSymbols = FILL 0 (outline, for content); LifeSyncSymbolsFill = FILL 1 (the selected tab, as Material 3 asks).
  */
@@ -28,6 +28,7 @@ export const MATERIAL_SYMBOLS = {
   pause: 57396,
   public: 59403,
   schedule: 57746,
+  search: 59574,
   settings: 59576,
   today: 59615,
   warning: 57346,

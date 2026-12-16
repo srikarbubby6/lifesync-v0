@@ -24,3 +24,6 @@ __pycache__/
 
 # Local test logs (may contain test messages)
 local-logs/
+
+# Web demo build (published separately)
+dist-demo/

@@ -71,7 +71,7 @@ export default function Today() {
               ) : (
                 <View style={{ padding: space.lg }}>
                   <Txt kind="subhead" color={t.c.muted}>
-                    Nothing else today. Tap + to add a plan.
+                    Nothing planned today. Tap + to add a plan.
                   </Txt>
                 </View>
               )}

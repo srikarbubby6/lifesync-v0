@@ -5,6 +5,7 @@ import { useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AUTH_ERROR_COPY, isValidEmail, MOCK_CODE } from '@/auth/authService';
 import { useApp } from '@/state/AppProvider';
+import { MAX_CONTENT_WIDTH } from '@/ui/platform';
 import { AppButton, AppTextInput, Notice, Txt } from '@/ui/components';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { radius, space } from '@/ui/theme/tokens';
@@ -29,7 +30,7 @@ export default function SignIn() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.c.screenBg }}>
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, padding: space.xl, justifyContent: 'center' }}>
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, padding: space.xl, justifyContent: 'center', width: '100%', maxWidth: MAX_CONTENT_WIDTH, alignSelf: 'center' }}>
         <View style={{ width: 56, height: 56, borderRadius: radius.lg, backgroundColor: t.c.primary, alignItems: 'center', justifyContent: 'center', marginBottom: space.xl }} accessible={false}>
           <Txt kind="title" color={t.c.onPrimary}>L</Txt>
         </View>

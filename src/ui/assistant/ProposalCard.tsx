@@ -4,7 +4,8 @@
  * The card is clearly marked as a suggestion until confirmed.
  */
 import React from 'react';
-import { Platform, StyleProp, View, ViewStyle } from 'react-native';
+import { StyleProp, View, ViewStyle } from 'react-native';
+import { IOS } from '@/ui/platform';
 import { offsetLabel } from '@/domain/models';
 import type { Proposal } from '@/domain/proposal';
 import { formatDateLong, formatTime12, toLocalTime, zoneLabel } from '@/domain/time';
@@ -47,7 +48,7 @@ export function ProposalCard({
           marginHorizontal: space.lg,
           marginTop: space.lg,
           padding: space.lg,
-          borderRadius: Platform.OS === 'ios' ? radius.md : radius.lg,
+          borderRadius: IOS ? radius.md : radius.lg,
           backgroundColor: t.c.cardBg,
           borderWidth: 1,
           borderColor: t.c.primary,

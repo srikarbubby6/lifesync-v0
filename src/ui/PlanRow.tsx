@@ -1,6 +1,6 @@
 /** One confirmed plan in a list: title, time and the next reminder (Today, Upcoming, chat answers). */
 import React from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { TouchableRipple } from 'react-native-paper';
 import { offsetLabel } from '@/domain/models';
 import { formatTime12, toLocalTime } from '@/domain/time';
@@ -8,8 +8,8 @@ import type { UpcomingEvent } from '@/state/useUpcoming';
 import { Icon, StatusPill, Txt } from './components';
 import { useAppTheme } from './theme/ThemeProvider';
 import { space } from './theme/tokens';
+import { IOS } from '@/ui/platform';
 
-const IOS = Platform.OS === 'ios';
 
 export function PlanRow({ event, onPress, last }: { event: UpcomingEvent; onPress: () => void; last?: boolean }) {
   const t = useAppTheme();

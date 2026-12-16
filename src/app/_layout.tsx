@@ -1,21 +1,23 @@
 import 'react-native-url-polyfill/auto';
 import React from 'react';
-import { Platform, View } from 'react-native';
+import { View } from 'react-native';
+import { IOS } from '@/ui/platform';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { SQLiteProvider } from 'expo-sqlite';
-import { DATABASE_NAME, migrate } from '@/data/db';
+import { DbProvider } from '@/data/DbProvider';
 import { configureNotifications } from '@/notifications/expoPort';
-import { AppProvider, adaptDb, useApp } from '@/state/AppProvider';
+import { AppProvider, useApp } from '@/state/AppProvider';
 import { ThemeProvider, useAppTheme } from '@/ui/theme/ThemeProvider';
 import { Spinner } from '@/ui/components';
+import { useDemoDeepLink } from '@/demo/deeplink';
 
 configureNotifications();
 
 function RootNavigator() {
   const { ready, session, profile } = useApp();
   const t = useAppTheme();
+  useDemoDeepLink(ready && !!session && !!profile?.onboardingComplete);
   if (!ready) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: t.c.screenBg }}>
@@ -32,7 +34,7 @@ function RootNavigator() {
         screenOptions={{
           headerTintColor: t.c.primary,
           headerTitleStyle: { color: t.c.ink },
-          headerStyle: Platform.OS === 'android' ? { backgroundColor: t.c.bg } : undefined,
+          headerStyle: !IOS ? { backgroundColor: t.c.bg } : undefined,
           contentStyle: { backgroundColor: t.c.screenBg },
           headerShadowVisible: false,
         }}
@@ -55,11 +57,11 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <ThemeProvider>
-        <SQLiteProvider databaseName={DATABASE_NAME} onInit={(db) => migrate(adaptDb(db))}>
+        <DbProvider>
           <AppProvider>
             <RootNavigator />
           </AppProvider>
-        </SQLiteProvider>
+        </DbProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

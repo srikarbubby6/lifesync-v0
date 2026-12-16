@@ -4,7 +4,8 @@
  * iOS uses HIG grouped-list surfaces built from the same palette.
  */
 import React, { createContext, useContext, useMemo } from 'react';
-import { Platform, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
+import { IOS } from '../platform';
 import { MD3DarkTheme, MD3LightTheme, PaperProvider, type MD3Theme } from 'react-native-paper';
 import { ACTIVE_PALETTE, Palette } from './palettes';
 
@@ -17,7 +18,7 @@ const ThemeCtx = createContext<AppTheme | null>(null);
 
 export function buildTheme(dark: boolean): AppTheme {
   const p = dark ? ACTIVE_PALETTE.dark : ACTIVE_PALETTE.light;
-  const ios = Platform.OS === 'ios';
+  const ios = IOS;
   return {
     dark,
     c: {

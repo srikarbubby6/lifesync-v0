@@ -9,9 +9,8 @@
  * - Changing or deleting plans by chat is V1; for now the reply links to the plan to edit it.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, TextInput, View, type ViewInstance } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AI_ERROR_COPY, AIErrorKind, getProvider } from '@/ai/client';
 import { MAX_MESSAGE_LENGTH } from '@/ai/schema';
@@ -24,18 +23,27 @@ import { useApp } from '@/state/AppProvider';
 import { draftStore, useCurrentOutcome } from '@/state/draftStore';
 import { UpcomingEvent, useUpcoming } from '@/state/useUpcoming';
 import { ProposalCard } from '@/ui/assistant/ProposalCard';
-import { Icon, Spinner, Txt } from '@/ui/components';
+import { Icon, Spinner, Txt, webNoOutline } from '@/ui/components';
 import { PlanRow } from '@/ui/PlanRow';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { radius, space } from '@/ui/theme/tokens';
+import { IOS, IS_WEB, MAX_CONTENT_WIDTH } from '@/ui/platform';
+import { showAlert } from '@/ui/alert';
 
 type Link = { label: string; to: string };
 type Msg =
   | { id: number; from: 'user'; text: string }
-  | { id: number; from: 'ai'; text: string; events?: UpcomingEvent[]; local?: boolean; links?: Link[]; retry?: string };
+  | {
+      id: number;
+      from: 'ai';
+      text: string;
+      events?: UpcomingEvent[];
+      local?: boolean;
+      links?: Link[];
+      retry?: string;
+    };
 
 const EXAMPLES = ['Cricket tomorrow at 6', "What's on Friday?", 'Am I free tomorrow evening?'];
-const IOS = Platform.OS === 'ios';
 
 export default function Chat() {
   const app = useApp();
@@ -44,7 +52,10 @@ export default function Chat() {
   const router = useRouter();
   const outcome = useCurrentOutcome();
   const { events, reload } = useUpcoming();
-  const headerHeight = useHeaderHeight();
+  // Where this screen starts on the display (below the header, or under it if the header is see-through):
+  // the keyboard is measured from there, so the message box always sits right above it.
+  const frameRef = useRef<ViewInstance>(null);
+  const [frameTop, setFrameTop] = useState(0);
   const insets = useSafeAreaInsets();
   const scroll = useRef<ScrollViewInstance>(null);
   const seq = useRef(0);
@@ -78,16 +89,30 @@ export default function Chat() {
   function reply(o: Outcome, text: string) {
     if (o.kind === 'no_event') {
       draftStore.set(null);
-      say(o.reason === 'past' ? 'That sounds like it already happened, so I didn\'t save anything.' : "That reads like an ordinary message, so I didn't save anything. Tell me a plan, like “Dinner Friday at 8”, or ask about your schedule.");
+      say(
+        o.reason === 'past'
+          ? "That sounds like it already happened, so I didn't save anything."
+          : "That reads like an ordinary message, so I didn't save anything. Tell me a plan, like “Dinner Friday at 8”, or ask about your schedule.",
+      );
     } else if (o.kind === 'unsupported_change') {
       draftStore.set(null);
-      const words = text.toLowerCase().split(/\W+/).filter((w) => w.length > 2);
+      const words = text
+        .toLowerCase()
+        .split(/\W+/)
+        .filter((w) => w.length > 2);
       const match = (events ?? []).filter((e) => words.some((w) => e.title.toLowerCase().includes(w)));
       say(
         match.length
           ? 'Changing or deleting plans by chat is coming in V1. For now, open the plan and change it there:'
           : 'Changing or deleting plans by chat is coming in V1. For now, open the plan in Upcoming and change it there.',
-        { links: match.length ? match.slice(0, 3).map((e) => ({ label: `Open ${e.title}`, to: `/event/${e.eventId}` })) : [{ label: 'Open Upcoming', to: '/upcoming' }] },
+        {
+          links: match.length
+            ? match.slice(0, 3).map((e) => ({
+                label: `Open ${e.title}`,
+                to: `/event/${e.eventId}`,
+              }))
+            : [{ label: 'Open Upcoming', to: '/upcoming' }],
+        },
       );
     } else if (o.kind === 'dismissed') {
       draftStore.set(null);
@@ -122,11 +147,21 @@ export default function Chat() {
     if (outcome && (outcome.kind === 'clarify' || outcome.kind === 'proposal')) await discardProposal(db, userId, outcome.draft.draftId);
     draftStore.set(null);
     setBusy(true);
-    const res = await analyzeMessage({ db, provider: getProvider(), userId, accessToken: session!.accessToken, profile: profile!, text, now });
+    const res = await analyzeMessage({
+      db,
+      provider: getProvider(),
+      userId,
+      accessToken: session!.accessToken,
+      profile: profile!,
+      text,
+      now,
+    });
     setBusy(false);
     if (!res.ok) {
       if (res.error === 'unauthorized') return app.signOut('expired');
-      return say(AI_ERROR_COPY[res.error as AIErrorKind], { retry: res.error === 'empty' || res.error === 'too_long' ? undefined : text });
+      return say(AI_ERROR_COPY[res.error as AIErrorKind], {
+        retry: res.error === 'empty' || res.error === 'too_long' ? undefined : text,
+      });
     }
     if (res.outcome.kind === 'choose') return draftStore.set(res.outcome);
     if (res.outcome.kind === 'clarify' || res.outcome.kind === 'proposal') return draftStore.set(res.outcome);
@@ -174,7 +209,9 @@ export default function Chat() {
     const when = `${formatDateShort(toLocalDate(res.event.startInstant, res.event.timeZone))}, ${formatTime12(toLocalTime(res.event.startInstant, res.event.timeZone))}`;
     add({ from: 'user', text: 'Confirm' });
     say(
-      permission === 'granted' ? `Saved: ${res.event.title}, ${when}. Reminders are set.` : `Saved: ${res.event.title}, ${when}. Notifications are off for LifeSync, so reminders can't alert you. You can turn them on in Settings.`,
+      permission === 'granted'
+        ? `Saved: ${res.event.title}, ${when}. Reminders are set.`
+        : `Saved: ${res.event.title}, ${when}. Notifications are off for LifeSync, so reminders can't alert you. You can turn them on in Settings.`,
       { links: [{ label: 'View in Upcoming', to: '/upcoming' }] },
     );
   }
@@ -183,19 +220,60 @@ export default function Chat() {
 
   // Bubbles ------------------------------------------------------------------
   const userBubble = (text: string, key: React.Key) => (
-    <View key={key} style={{ alignSelf: 'flex-end', maxWidth: '82%', backgroundColor: t.c.primary, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomRightRadius: 6 }}>
+    <View
+      key={key}
+      style={{
+        alignSelf: 'flex-end',
+        maxWidth: '82%',
+        backgroundColor: t.c.primary,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        borderRadius: 18,
+        borderBottomRightRadius: 6,
+      }}
+    >
       <Txt kind="body" color={t.c.onPrimary}>
         {text}
       </Txt>
     </View>
   );
   const aiRow = (key: React.Key, children: React.ReactNode, extra?: React.ReactNode) => (
-    <View key={key} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'flex-start', maxWidth: '94%' }}>
-      <View accessible={false} style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: t.c.primaryContainer, alignItems: 'center', justifyContent: 'center', marginTop: 2 }}>
+    <View
+      key={key}
+      style={{
+        flexDirection: 'row',
+        gap: space.sm,
+        alignItems: 'flex-start',
+        maxWidth: '94%',
+      }}
+    >
+      <View
+        accessible={false}
+        style={{
+          width: 28,
+          height: 28,
+          borderRadius: 14,
+          backgroundColor: t.c.primaryContainer,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginTop: 2,
+        }}
+      >
         <Icon name="sparkle" size={14} color={t.c.onPrimaryContainer} />
       </View>
       <View style={{ flex: 1, gap: space.sm }}>
-        <View style={{ alignSelf: 'flex-start', backgroundColor: t.c.cardBg, borderWidth: 1, borderColor: t.c.separator, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18, borderBottomLeftRadius: 6 }}>
+        <View
+          style={{
+            alignSelf: 'flex-start',
+            backgroundColor: t.c.cardBg,
+            borderWidth: 1,
+            borderColor: t.c.separator,
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            borderRadius: 18,
+            borderBottomLeftRadius: 6,
+          }}
+        >
           {children}
         </View>
         {extra}
@@ -234,136 +312,323 @@ export default function Chat() {
 
   const greeting = profile?.preferredName ? `Hi ${profile.preferredName}.` : 'Hi.';
   const clarify = outcome?.kind === 'clarify' ? outcome : null;
-  const placeholder = clarify ? clarify.question.placeholder ?? 'Type your answer' : 'Message LifeSync';
+  const placeholder = clarify ? (clarify.question.placeholder ?? 'Type your answer') : 'Message LifeSync';
+
+  const started = msgs.length > 0 || !!outcome || busy;
+  const column = {
+    width: '100%' as const,
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center' as const,
+  };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.c.screenBg }} behavior={IOS ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}>
-      <Stack.Screen
-        options={{
-          headerTitle: () => (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-              <Icon name="sparkle" size={16} color={t.c.primary} />
-              <Txt kind="headline">LifeSync</Txt>
-            </View>
-          ),
-        }}
-      />
-      <ScrollView
-        ref={scroll}
-        style={{ flex: 1 }}
-        contentContainerStyle={{ padding: space.lg, gap: space.md, flexGrow: 1 }}
-        keyboardShouldPersistTaps="handled"
-        onContentSizeChange={() => scroll.current?.scrollToEnd({ animated: true })}
-      >
-        {aiRow('hello', <Txt kind="body">{greeting} Tell me a plan, or ask about your schedule.</Txt>)}
-        <Txt kind="footnote" color={t.c.muted} style={{ marginLeft: 36 }}>
-          I only use what you type here and the plans on this phone. Nothing is saved or changed until you confirm.
-        </Txt>
-
-        {msgs.map((m) =>
-          m.from === 'user'
-            ? userBubble(m.text, m.id)
-            : aiRow(
-                m.id,
-                <Txt kind="body">{m.text}</Txt>,
-                m.events?.length || m.links?.length || m.retry || m.local ? (
-                  <>
-                    {m.events?.length ? (
-                      <View style={{ backgroundColor: t.c.cardBg, borderRadius: IOS ? 12 : radius.md, borderWidth: 1, borderColor: t.c.separator, overflow: 'hidden' }}>
-                        {m.events.map((e, i) => (
-                          <PlanRow key={e.eventId} event={e} onPress={() => router.push(`/event/${e.eventId}`)} last={i === m.events!.length - 1} />
-                        ))}
-                      </View>
-                    ) : null}
-                    {m.links?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{m.links.map((l) => chip(l.label, () => follow(l.to)))}</View> : null}
-                    {m.retry ? <View style={{ flexDirection: 'row' }}>{chip('Try again', () => send(m.retry))}</View> : null}
-                    {m.local ? localNote : null}
-                  </>
-                ) : null,
-              ),
-        )}
-
-        {busy ? aiRow('busy', <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLiveRegion="polite"><Spinner /><Txt kind="body" color={t.c.muted}>Reading your message…</Txt></View>) : null}
-
-        {outcome?.kind === 'choose'
-          ? aiRow('choose', <Txt kind="body">I found more than one plan. Which one should I set up first?</Txt>, <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{outcome.options.map((o) => chip(o, () => send(o)))}</View>)
-          : null}
-
-        {clarify
-          ? aiRow(
-              `q-${clarify.draft.draftId}-${clarify.draft.revision}`,
-              <>
-                {clarify.draft.title ? (
-                  <Txt kind="footnote" color={t.c.muted}>
-                    {clarify.draft.title}
-                  </Txt>
-                ) : null}
-                <Txt kind="body" accessibilityLiveRegion="polite">
-                  {clarify.question.prompt}
-                </Txt>
-                {clarify.question.error ? (
-                  <Txt kind="subhead" color={t.c.danger} style={{ marginTop: 4 }}>
-                    {clarify.question.error}
-                  </Txt>
-                ) : null}
-              </>,
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                {clarify.question.choices.map((c, i) => chip(c.label, () => answer({ value: c.value }, c.label), i === 0 && clarify.question.choices.length > 1, c.value))}
-                {chip('Discard', discard, false, 'discard')}
-              </View>,
-            )
-          : null}
-
-        {outcome?.kind === 'proposal'
-          ? aiRow(
-              `p-${outcome.draft.draftId}-${outcome.draft.revision}`,
-              <Txt kind="body">Here's the plan. Nothing is saved yet.</Txt>,
-              <ProposalCard proposal={outcome.proposal} onConfirm={confirm} onEdit={() => router.push('/proposal-edit')} onDiscard={discard} confirming={confirming} note={note} style={{ marginHorizontal: 0, marginTop: 0 }} />,
-            )
-          : null}
-
-        {msgs.length === 0 && !outcome && !busy ? (
-          <View style={{ marginTop: 'auto', flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{EXAMPLES.map((e) => chip(e, () => send(e)))}</View>
-        ) : null}
-      </ScrollView>
-
-      <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, paddingHorizontal: space.md, paddingTop: space.sm, paddingBottom: Math.max(insets.bottom, space.sm), backgroundColor: t.c.screenBg, borderTopWidth: 0.5, borderTopColor: t.c.separator }}>
-        <Pressable
-          onPress={() => Alert.alert('Voice input is coming in V1', 'It needs a custom app build, so it can\'t run in Expo Go yet. For now, type or paste your plan.')}
-          accessibilityRole="button"
-          accessibilityLabel="Speak your plan (coming in V1)"
-          hitSlop={4}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.c.primaryContainer, alignItems: 'center', justifyContent: 'center' }}
-        >
-          <Icon name="mic" size={18} color={t.c.onPrimaryContainer} />
-        </Pressable>
-        <TextInput
-          value={input}
-          onChangeText={setInput}
-          placeholder={placeholder}
-          placeholderTextColor={t.c.muted}
-          accessibilityLabel={placeholder}
-          multiline
-          maxLength={MAX_MESSAGE_LENGTH + 50}
-          style={{ flex: 1, minHeight: 40, maxHeight: 120, paddingHorizontal: 14, paddingTop: 10, paddingBottom: 10, borderRadius: 20, borderWidth: 1, borderColor: t.c.separator, backgroundColor: t.c.cardBg, color: t.c.ink, fontSize: IOS ? 17 : 16 }}
-          editable={!busy}
+    <View ref={frameRef} style={{ flex: 1, backgroundColor: t.c.screenBg }} onLayout={() => frameRef.current?.measureInWindow((_x: number, y: number) => setFrameTop(y))}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={frameTop}>
+        <Stack.Screen
+          options={{
+            headerTransparent: false,
+            headerStyle: { backgroundColor: t.c.screenBg },
+            headerTitle: () => (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                <Icon name="sparkle" size={16} color={t.c.primary} />
+                <Txt kind="headline">LifeSync</Txt>
+              </View>
+            ),
+          }}
         />
-        <Pressable
-          onPress={() => send()}
-          disabled={!input.trim() || busy}
-          accessibilityRole="button"
-          accessibilityLabel="Send"
-          hitSlop={4}
-          style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: t.c.primary, alignItems: 'center', justifyContent: 'center', opacity: !input.trim() || busy ? 0.4 : 1 }}
+        <ScrollView
+          ref={scroll}
+          style={{ flex: 1 }}
+          contentContainerStyle={[{ padding: space.lg, gap: space.md, flexGrow: 1 }, column]}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          // Only follow new messages; the empty chat stays still so its greeting never slides away.
+          onContentSizeChange={() => started && scroll.current?.scrollToEnd({ animated: true })}
         >
-          <Icon name="send" size={20} color={t.c.onPrimary} />
-        </Pressable>
-      </View>
-      {input.length > MAX_MESSAGE_LENGTH * 0.8 ? (
-        <Txt kind="caption" color={input.length > MAX_MESSAGE_LENGTH ? t.c.danger : t.c.muted} style={{ position: 'absolute', right: space.lg, bottom: Math.max(insets.bottom, space.sm) + 48 }}>
-          {input.length}/{MAX_MESSAGE_LENGTH}
-        </Txt>
-      ) : null}
-    </KeyboardAvoidingView>
+          {!started ? (
+            <View
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                paddingVertical: space.xl,
+                paddingHorizontal: space.md,
+              }}
+            >
+              <View
+                accessible={false}
+                style={{
+                  width: 56,
+                  height: 56,
+                  borderRadius: 28,
+                  backgroundColor: t.c.primaryContainer,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: space.lg,
+                }}
+              >
+                <Icon name="sparkle" size={26} color={t.c.onPrimaryContainer} />
+              </View>
+              <Txt kind="title" accessibilityRole="header" style={{ textAlign: 'center' }}>
+                {greeting.replace(/\.$/, '')}
+              </Txt>
+              <Txt kind="body" color={t.c.muted} style={{ textAlign: 'center', marginTop: space.sm }}>
+                Tell me a plan, or ask about your schedule.
+              </Txt>
+              <Txt
+                kind="footnote"
+                color={t.c.muted}
+                style={{
+                  textAlign: 'center',
+                  marginTop: space.lg,
+                  maxWidth: 320,
+                }}
+              >
+                I only use what you type here and the plans on this phone. Nothing is saved or changed until you confirm.
+              </Txt>
+            </View>
+          ) : (
+            aiRow('hello', <Txt kind="body">{greeting} Tell me a plan, or ask about your schedule.</Txt>)
+          )}
+
+          {msgs.map((m) =>
+            m.from === 'user'
+              ? userBubble(m.text, m.id)
+              : aiRow(
+                  m.id,
+                  <Txt kind="body">{m.text}</Txt>,
+                  m.events?.length || m.links?.length || m.retry || m.local ? (
+                    <>
+                      {m.events?.length ? (
+                        <View
+                          style={{
+                            backgroundColor: t.c.cardBg,
+                            borderRadius: IOS ? 12 : radius.md,
+                            borderWidth: 1,
+                            borderColor: t.c.separator,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          {m.events.map((e, i) => (
+                            <PlanRow key={e.eventId} event={e} onPress={() => router.push(`/event/${e.eventId}`)} last={i === m.events!.length - 1} />
+                          ))}
+                        </View>
+                      ) : null}
+                      {m.links?.length ? (
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            flexWrap: 'wrap',
+                            gap: space.sm,
+                          }}
+                        >
+                          {m.links.map((l) => chip(l.label, () => follow(l.to)))}
+                        </View>
+                      ) : null}
+                      {m.retry ? <View style={{ flexDirection: 'row' }}>{chip('Try again', () => send(m.retry))}</View> : null}
+                      {m.local ? localNote : null}
+                    </>
+                  ) : null,
+                ),
+          )}
+
+          {busy
+            ? aiRow(
+                'busy',
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: space.sm,
+                  }}
+                  accessibilityLiveRegion="polite"
+                >
+                  <Spinner />
+                  <Txt kind="body" color={t.c.muted}>
+                    Reading your message…
+                  </Txt>
+                </View>,
+              )
+            : null}
+
+          {outcome?.kind === 'choose'
+            ? aiRow(
+                'choose',
+                <Txt kind="body">I found more than one plan. Which one should I set up first?</Txt>,
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: space.sm,
+                  }}
+                >
+                  {outcome.options.map((o) => chip(o, () => send(o)))}
+                </View>,
+              )
+            : null}
+
+          {clarify
+            ? aiRow(
+                `q-${clarify.draft.draftId}-${clarify.draft.revision}`,
+                <>
+                  {clarify.draft.title ? (
+                    <Txt kind="footnote" color={t.c.muted}>
+                      {clarify.draft.title}
+                    </Txt>
+                  ) : null}
+                  <Txt kind="body" accessibilityLiveRegion="polite">
+                    {clarify.question.prompt}
+                  </Txt>
+                  {clarify.question.error ? (
+                    <Txt kind="subhead" color={t.c.danger} style={{ marginTop: 4 }}>
+                      {clarify.question.error}
+                    </Txt>
+                  ) : null}
+                </>,
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    flexWrap: 'wrap',
+                    gap: space.sm,
+                  }}
+                >
+                  {clarify.question.choices.map((c, i) => chip(c.label, () => answer({ value: c.value }, c.label), i === 0 && clarify.question.choices.length > 1, c.value))}
+                  {chip('Discard', discard, false, 'discard')}
+                </View>,
+              )
+            : null}
+
+          {outcome?.kind === 'proposal'
+            ? aiRow(
+                `p-${outcome.draft.draftId}-${outcome.draft.revision}`,
+                <Txt kind="body">Here's the plan. Nothing is saved yet.</Txt>,
+                <ProposalCard
+                  proposal={outcome.proposal}
+                  onConfirm={confirm}
+                  onEdit={() => router.push('/proposal-edit')}
+                  onDiscard={discard}
+                  confirming={confirming}
+                  note={note}
+                  style={{ marginHorizontal: 0, marginTop: 0 }}
+                />,
+              )
+            : null}
+
+          {!started ? (
+            <View>
+              <Txt kind="footnote" color={t.c.muted} style={{ marginBottom: space.sm }}>
+                Try one
+              </Txt>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  flexWrap: 'wrap',
+                  gap: space.sm,
+                }}
+              >
+                {EXAMPLES.map((e) => chip(e, () => send(e)))}
+              </View>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        <View
+          style={{
+            backgroundColor: t.c.screenBg,
+            borderTopWidth: 0.5,
+            borderTopColor: t.c.separator,
+          }}
+        >
+          <View
+            style={[
+              {
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                gap: space.sm,
+                paddingHorizontal: space.md,
+                paddingTop: space.sm,
+                paddingBottom: Math.max(insets.bottom, space.sm),
+              },
+              column,
+            ]}
+          >
+            <Pressable
+              onPress={() => showAlert('Voice input is coming in V1', "It needs a custom app build, so it can't run in Expo Go yet. For now, type or paste your plan.")}
+              accessibilityRole="button"
+              accessibilityLabel="Speak your plan (coming in V1)"
+              hitSlop={4}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: t.c.primaryContainer,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Icon name="mic" size={18} color={t.c.onPrimaryContainer} />
+            </Pressable>
+            <TextInput
+              value={input}
+              onChangeText={setInput}
+              placeholder={placeholder}
+              placeholderTextColor={t.c.muted}
+              accessibilityLabel={placeholder}
+              multiline
+              {...(IS_WEB ? { numberOfLines: 1 } : {})}
+              maxLength={MAX_MESSAGE_LENGTH + 50}
+              style={{
+                flex: 1,
+                minHeight: 40,
+                maxHeight: 120,
+                paddingHorizontal: 14,
+                paddingTop: 10,
+                paddingBottom: 10,
+                borderRadius: 20,
+                borderWidth: 1,
+                borderColor: t.c.separator,
+                backgroundColor: t.c.cardBg,
+                color: t.c.ink,
+                fontSize: IOS ? 17 : 16,
+                ...webNoOutline,
+              }}
+              editable={!busy}
+            />
+            <Pressable
+              onPress={() => send()}
+              disabled={!input.trim() || busy}
+              accessibilityRole="button"
+              accessibilityLabel="Send"
+              hitSlop={4}
+              style={{
+                width: 40,
+                height: 40,
+                borderRadius: 20,
+                backgroundColor: t.c.primary,
+                alignItems: 'center',
+                justifyContent: 'center',
+                opacity: !input.trim() || busy ? 0.4 : 1,
+              }}
+            >
+              <Icon name="send" size={20} color={t.c.onPrimary} />
+            </Pressable>
+          </View>
+        </View>
+        {input.length > MAX_MESSAGE_LENGTH * 0.8 ? (
+          <Txt
+            kind="caption"
+            color={input.length > MAX_MESSAGE_LENGTH ? t.c.danger : t.c.muted}
+            style={{
+              position: 'absolute',
+              right: space.lg,
+              bottom: Math.max(insets.bottom, space.sm) + 48,
+            }}
+          >
+            {input.length}/{MAX_MESSAGE_LENGTH}
+          </Txt>
+        ) : null}
+      </KeyboardAvoidingView>
+    </View>
   );
 }

@@ -21,7 +21,9 @@
       "package": "com.lifesync.v0"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/favicon.png",
+      "output": "single",
+      "name": "LifeSync demo"
     },
     "scheme": "lifesync",
     "plugins": [

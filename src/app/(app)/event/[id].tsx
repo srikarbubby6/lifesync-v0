@@ -5,7 +5,7 @@
  * iOS: form sheet with Close and Done (HIG). Android: Material 3 full-screen dialog with Close and Save.
  */
 import React, { useCallback, useState } from 'react';
-import { Alert, Linking, Platform, Pressable, TextInput, View } from 'react-native';
+import { Linking, Platform, Pressable, TextInput, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { deleteEvent, getEvent, listReminders, updateEvent } from '@/data/repos';
 import { Event, offsetLabel, Reminder, REMINDER_OFFSET_CHOICES } from '@/domain/models';
@@ -17,8 +17,9 @@ import { AppButton, AppTextInput, ChipRow, ChoiceChip, Icon, Notice, Row, Screen
 import { DateTimeRows } from '@/ui/DateTimeField';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { space, type } from '@/ui/theme/tokens';
+import { IOS } from '@/ui/platform';
+import { showAlert } from '@/ui/alert';
 
-const IOS = Platform.OS === 'ios';
 const sameSet = (a: number[], b: number[]) => a.length === b.length && a.every((x) => b.includes(x));
 
 export default function PlanSheet() {
@@ -82,7 +83,7 @@ export default function PlanSheet() {
 
   function confirmDelete() {
     if (!event) return;
-    Alert.alert('Delete this plan?', `${event.title} and its reminders will be removed. This can't be undone.`, [
+    showAlert('Delete this plan?', `${event.title} and its reminders will be removed. This can't be undone.`, [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Delete',

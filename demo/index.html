@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>LifeSync AI · Interactive prototype</title>
+<meta name="description" content="LifeSync turns plans from your messages into events with reminders, and never saves without your confirmation. The real React Native app, running in your browser." />
+<meta property="og:title" content="LifeSync AI · Interactive prototype" />
+<meta property="og:description" content="Paste a plan, get an event with reminders. The real React Native + TypeScript app, running in your browser." />
+<link rel="icon" href="__APP__/favicon.ico" />
+<style>
+:root{
+  --bg:#0E0F17; --panel:#171925; --panel2:#1E2132; --line:rgba(255,255,255,.08);
+  --ink:#E8E9F2; --muted:#9EA2B5; --dim:#6D7186;
+  --brand:#3F4AA8; --brand2:#B9C0FF; --brandSoft:rgba(185,192,255,.12);
+  --font:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{background:radial-gradient(1200px 700px at 70% 20%,#22275a 0%,var(--bg) 60%);color:var(--ink);font-family:var(--font);-webkit-font-smoothing:antialiased}
+a{color:var(--brand2)}
+.wrap{min-height:100vh;display:flex;align-items:center;justify-content:center;gap:48px;padding:24px 32px}
+.side{max-height:calc(100vh - 48px);overflow:auto;scrollbar-width:thin;padding-right:6px}
+.phone-host{width:calc(414px * var(--s,1));height:calc(868px * var(--s,1))}
+.phone-host .phone{transform:scale(var(--s,1));transform-origin:top left}
+
+/* ---------- side panel ---------- */
+.side{width:340px;flex-shrink:0;display:flex;flex-direction:column;gap:18px}
+.logo{display:flex;align-items:center;gap:10px}
+.mark{width:36px;height:36px;border-radius:10px;background:var(--brand);display:grid;place-items:center;font-weight:700;font-size:18px;color:#fff}
+.logo b{font-size:17px;letter-spacing:-.01em}
+.logo span{font-size:12px;color:var(--muted);display:block;margin-top:1px}
+h1{font-size:28px;line-height:1.15;letter-spacing:-.02em;font-weight:700}
+.lede{font-size:14px;line-height:1.55;color:var(--muted)}
+.lede strong{color:var(--ink);font-weight:600}
+
+.seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:3px}
+.seg button{flex:1;border:0;background:transparent;color:var(--muted);font:600 13px var(--font);padding:9px 8px;border-radius:9px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--ink);box-shadow:0 1px 0 rgba(255,255,255,.06) inset}
+
+.label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);margin-bottom:-8px}
+.jlist{display:flex;flex-direction:column;gap:6px}
+.j{display:flex;align-items:flex-start;gap:12px;text-align:left;width:100%;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:12px;padding:11px 12px;cursor:pointer;font:inherit;transition:border-color .15s,background .15s}
+.j:hover{border-color:rgba(185,192,255,.35)}
+.j[aria-current="true"]{border-color:var(--brand2);background:var(--brandSoft)}
+.j .ic{font-size:18px;line-height:22px;width:22px;text-align:center;flex-shrink:0}
+.j > span > b{display:block;font-size:14px;font-weight:600}
+.j > span > small{display:block;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.4}
+.steps{display:none;margin-top:8px;padding-left:16px;font-size:12.5px;line-height:1.55;color:var(--ink)}
+.steps li{margin:2px 0}
+.steps code{background:rgba(255,255,255,.08);padding:1px 5px;border-radius:5px;font:12px ui-monospace,SFMono-Regular,Menlo,monospace}
+.j[aria-current="true"] .steps{display:block}
+
+.row{display:flex;gap:8px}
+.btn{flex:1;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 13px var(--font);padding:10px;border-radius:10px;cursor:pointer;text-decoration:none;text-align:center}
+.btn:hover{border-color:rgba(185,192,255,.35)}
+.notes{font-size:12px;line-height:1.55;color:var(--dim);border-top:1px solid var(--line);padding-top:14px}
+.notes p+p{margin-top:6px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips span{font-size:11.5px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:4px 9px}
+
+/* ---------- phone ---------- */
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px}
+.phone{--w:390px;--h:844px;width:calc(var(--w) + 24px);height:calc(var(--h) + 24px);padding:12px;border-radius:58px;background:#05060a;box-shadow:0 0 0 2px #2a2d3d,0 40px 120px rgba(0,0,0,.55);position:relative}
+.screen{width:100%;height:100%;border-radius:46px;overflow:hidden;background:#F5F6FA;display:flex;flex-direction:column;position:relative}
+.status{height:50px;flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:6px 30px 0 36px;font:600 15px var(--font);color:#12131A;background:inherit}
+.status .icons{display:flex;gap:6px;align-items:center}
+.island{position:absolute;top:11px;left:50%;transform:translateX(-50%);width:122px;height:35px;border-radius:20px;background:#000;z-index:2}
+.android .island{width:12px;height:12px;border-radius:50%;top:16px}
+.android .phone{border-radius:40px}
+.android .screen{border-radius:30px}
+.android .status{height:36px;padding:0 22px;font-size:13px}
+iframe{flex:1;width:100%;border:0;display:block;background:inherit}
+.home{height:22px;flex-shrink:0;display:grid;place-items:center;background:inherit}
+.home i{width:134px;height:5px;border-radius:3px;background:#12131A;opacity:.85}
+.android .home i{width:108px;height:4px;opacity:.5}
+.caption{font-size:12px;color:var(--dim)}
+.loading{position:absolute;inset:50px 0 22px;display:grid;place-items:center;color:#5B5F70;font:14px var(--font);pointer-events:none}
+
+@media (prefers-color-scheme: dark){
+  .screen{background:#0E0F17}
+  .status{color:#E8E9F2}
+  .home i{background:#E8E9F2}
+  .loading{color:#9EA2B5}
+}
+@media (max-width:1000px){ .wrap{gap:28px} .side{width:300px} }
+/* Phones: the app itself, full screen (the guide sits above it). */
+@media (max-width:760px){
+  .wrap{flex-direction:column;padding:0;gap:0;height:100vh;height:100dvh;min-height:0}
+  .side{width:100%;padding:12px 14px 10px;gap:10px;max-height:none;overflow:visible;flex-shrink:0}
+  .side h1,.side .lede,.side .notes,.side .label,.side .jlist,.side .chips,.side .code{display:none}
+  .seg button{padding:7px 6px}
+  .btn{padding:8px}
+  .stage{width:100%;flex:1;min-height:0;gap:0}
+  .phone-host{width:100%;height:100%}
+  .phone-host .phone{transform:none;width:100%;height:100%;padding:0;border-radius:0;box-shadow:none;background:none}
+  .screen{border-radius:0}
+  .status,.home,.island,.caption{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <aside class="side">
+    <div class="logo">
+      <div class="mark" aria-hidden="true">L</div>
+      <div><b>LifeSync AI</b><span>V0 prototype · by Srikar Patnaik</span></div>
+    </div>
+    <h1>Paste a plan.<br />Get an event with reminders.</h1>
+    <p class="lede">
+      LifeSync reads a plan you paste or type, asks only what's missing, and <strong>saves nothing until you confirm</strong>.
+      This is <strong>the real app</strong>: the same React Native + TypeScript code that runs on iPhone and Android, running in your browser.
+    </p>
+
+    <div class="seg" role="group" aria-label="Design language">
+      <button type="button" data-look="ios" aria-pressed="true">iOS · Apple HIG</button>
+      <button type="button" data-look="android" aria-pressed="false">Android · Material 3</button>
+    </div>
+
+    <div class="label">Try a journey</div>
+    <div class="jlist" id="journeys">
+      <button class="j" data-demo="sample" data-go="chat" aria-current="true">
+        <span class="ic">💬</span>
+        <span><b>Make a plan by chatting</b><small>The core loop: message → question → plan → confirm</small>
+          <ol class="steps">
+            <li>Type <code>Dinner with Priya on Friday at 8 at Toit</code></li>
+            <li>Answer the question (AM or PM?)</li>
+            <li>Check the plan, then tap <b>Confirm</b></li>
+          </ol>
+        </span>
+      </button>
+      <button class="j" data-demo="sample" data-go="chat">
+        <span class="ic">🗓️</span>
+        <span><b>Ask about your week</b><small>Answered on the device. The calendar never goes to the AI</small>
+          <ol class="steps">
+            <li>Tap <code>What's on Friday?</code> or type <code>Am I free tomorrow evening?</code></li>
+            <li>Tap a plan in the answer to open it</li>
+          </ol>
+        </span>
+      </button>
+      <button class="j" data-demo="sample" data-go="upcoming">
+        <span class="ic">✏️</span>
+        <span><b>Edit a plan to any minute</b><small>Week strip, plan sheet, reminders that follow the change</small>
+          <ol class="steps">
+            <li>Tap a day in the week strip, then a plan</li>
+            <li>Change the time (any minute) or a reminder</li>
+            <li>Tap <b>Done</b> (iOS) or <b>Save</b> (Android). The reminders move too</li>
+          </ol>
+        </span>
+      </button>
+      <button class="j" data-demo="fresh" data-go="">
+        <span class="ic">👋</span>
+        <span><b>Sign up and set up</b><small>One question per screen, nothing about notifications</small>
+          <ol class="steps">
+            <li>Any email works. The code is <code>123456</code></li>
+            <li>Answer or skip the 4 questions</li>
+            <li>Search any time zone: <code>Glasgow</code>, <code>India</code>, <code>+5:30</code></li>
+          </ol>
+        </span>
+      </button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="restart" type="button">↺ Restart journey</button>
+      <a class="btn" id="open" href="#" target="_blank" rel="noopener">Open full screen ↗</a>
+    </div>
+    <div class="row code">
+      <a class="btn" href="https://github.com/srikarbubby6/lifesync-v0" target="_blank" rel="noopener">View the code on GitHub ↗</a>
+    </div>
+
+    <div class="chips" aria-label="Built with">
+      <span>React Native</span><span>Expo</span><span>TypeScript</span><span>SQLite</span><span>Python FastAPI</span><span>Claude</span><span>98 tests</span>
+    </div>
+
+    <div class="notes">
+      <p><b>Demo AI:</b> a built-in rules parser runs in your browser so the demo is free and private. The phone app uses Claude through a Python service.</p>
+      <p><b>Your data</b> stays in this browser. Reminders are set exactly as on a phone, but browsers can't ring them.</p>
+    </div>
+  </aside>
+
+  <section class="stage" aria-label="LifeSync app">
+    <div class="phone-host" id="host">
+      <div class="phone">
+        <div class="screen">
+          <div class="island" aria-hidden="true"></div>
+          <div class="status" aria-hidden="true"><span id="clock">9:41</span><span class="icons"><svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg><svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.2 2.5l1.3-1.3A10.6 10.6 0 0 0 8 .4C5.1.4 2.4 1.5.5 3.4l1.3 1.3A8.8 8.8 0 0 1 8 2.2Zm0 3.6c1.4 0 2.7.5 3.6 1.5l1.3-1.3A6.9 6.9 0 0 0 8 4c-1.9 0-3.6.7-4.9 2l1.3 1.3c.9-1 2.2-1.5 3.6-1.5Zm0 3.5c-.6 0-1.1.2-1.5.6L8 11.4l1.5-1.5c-.4-.4-.9-.6-1.5-.6Z"/></svg><svg width="27" height="13" viewBox="0 0 27 13" fill="none"><rect x=".5" y=".5" width="22" height="12" rx="3.5" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="17" height="9" rx="2" fill="currentColor"/><rect x="24" y="4.5" width="2" height="4" rx="1" fill="currentColor" opacity=".4"/></svg></span></div>
+          <div class="loading" id="loading">Loading LifeSync…</div>
+          <iframe id="app" title="LifeSync app" allow="clipboard-read; clipboard-write"></iframe>
+          <div class="home" aria-hidden="true"><i></i></div>
+        </div>
+      </div>
+    </div>
+    <div class="caption">Live app, not a video · 390 × 844 phone screen</div>
+  </section>
+</div>
+
+<script>
+(function () {
+  var APP = '__APP__/';
+  var frame = document.getElementById('app');
+  var host = document.getElementById('host');
+  var loading = document.getElementById('loading');
+  var openLink = document.getElementById('open');
+  var params = new URLSearchParams(location.search);
+  var state = { look: params.get('look') === 'android' ? 'android' : 'ios', j: 0 };
+  var journeys = Array.prototype.slice.call(document.querySelectorAll('.j'));
+  var looks = Array.prototype.slice.call(document.querySelectorAll('.seg button'));
+
+  function url(fresh) {
+    var j = journeys[state.j];
+    var q = new URLSearchParams({ look: state.look });
+    if (fresh) q.set('demo', j.dataset.demo);
+    if (j.dataset.go) q.set('go', j.dataset.go);
+    return APP + '?' + q.toString();
+  }
+  function load(fresh) {
+    loading.style.display = 'grid';
+    frame.src = url(fresh);
+    openLink.href = url(false);
+    host.className = 'phone-host ' + state.look;
+    looks.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.look === state.look)); });
+    journeys.forEach(function (b, i) { b.setAttribute('aria-current', String(i === state.j)); });
+    var q = new URLSearchParams(location.search); q.set('look', state.look);
+    history.replaceState(null, '', '?' + q.toString());
+  }
+  frame.addEventListener('load', function () { setTimeout(function () { loading.style.display = 'none'; }, 400); });
+  journeys.forEach(function (b, i) { b.addEventListener('click', function () { state.j = i; load(true); }); });
+  looks.forEach(function (b) { b.addEventListener('click', function () { state.look = b.dataset.look; load(false); }); });
+  document.getElementById('restart').addEventListener('click', function () { load(true); });
+  function tick() { var d = new Date(); document.getElementById('clock').textContent = (d.getHours() % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0'); }
+  tick(); setInterval(tick, 30000);
+  function fit() {
+    var wide = window.innerWidth > 760;
+    var s = wide ? Math.min(1, (window.innerHeight - 70) / 868) : 1;
+    document.documentElement.style.setProperty('--s', String(Math.max(0.6, s)));
+  }
+  fit(); window.addEventListener('resize', fit);
+  load(true);
+})();
+</script>
+</body>
+</html>

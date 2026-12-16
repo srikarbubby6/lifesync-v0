@@ -4,7 +4,7 @@
  * Android: Material 3 navigation bar (80 dp) with the active-indicator pill and filled Material Symbol.
  */
 import React from 'react';
-import { Platform } from 'react-native';
+import { IOS } from '@/ui/platform';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import { BottomNavigation } from 'react-native-paper';
 import { Icon, IconName } from '@/ui/components';
@@ -35,7 +35,7 @@ function MaterialNavigationBar({ state, descriptors, emitter, navigateToTab, ins
 
 export default function TabsLayout() {
   const t = useAppTheme();
-  const ios = Platform.OS === 'ios';
+  const ios = IOS;
   return (
     <Tabs
       tabBar={ios ? undefined : (props) => <MaterialNavigationBar {...props} />}

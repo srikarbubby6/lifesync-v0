@@ -3,17 +3,20 @@
  * Changes affect future suggestions only; existing reminders never change silently.
  */
 import React, { useState } from 'react';
-import { Alert, Linking, View } from 'react-native';
-import { extractInterests } from '@/domain/interests';
+import { Linking, View } from 'react-native';
+import { extractInterests, INTEREST_OPTIONS, MAX_INTERESTS } from '@/domain/interests';
+import { gmtOffsetLabel, zoneDisplayName } from '@/domain/timeZones';
+import { useRouter } from 'expo-router';
 import { DEFAULT_REMINDER_OFFSETS, offsetLabel, REMINDER_OFFSET_CHOICES, UserProfile } from '@/domain/models';
-import { deviceTimeZone, isValidTimeZone } from '@/domain/time';
 import { useApp } from '@/state/AppProvider';
-import { AppButton, AppTextInput, ChipRow, ChoiceChip, Row, Section, TabScreen, Txt } from '@/ui/components';
+import { AppButton, AppTextInput, ChipRow, ChoiceChip, OptionChip, Row, Section, TabScreen, Txt } from '@/ui/components';
 import { useAppTheme } from '@/ui/theme/ThemeProvider';
 import { space } from '@/ui/theme/tokens';
 import { config, isTestLoginMode } from '@/config';
+import { IS_WEB } from '@/ui/platform';
+import { showAlert } from '@/ui/alert';
 
-type Field = 'name' | 'zone' | 'reminders' | 'interests' | 'hours' | 'profession' | null;
+type Field = 'name' | 'reminders' | 'interests' | 'hours' | 'profession' | null;
 const HOURS = [
   { label: '9 AM – 5 PM', start: '09:00', end: '17:00' },
   { label: '9 AM – 6 PM', start: '09:00', end: '18:00' },
@@ -24,6 +27,7 @@ export default function Settings() {
   const app = useApp();
   const p = app.profile!;
   const t = useAppTheme();
+  const router = useRouter();
   const [field, setField] = useState<Field>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -36,7 +40,7 @@ export default function Settings() {
     setText(initial);
     setError(null);
   };
-  const hoursLabel = p.workHours ? HOURS.find((h) => h.start === p.workHours!.start && h.end === p.workHours!.end)?.label ?? `${p.workHours.start}–${p.workHours.end}` : 'Not set';
+  const hoursLabel = p.workHours ? (HOURS.find((h) => h.start === p.workHours!.start && h.end === p.workHours!.end)?.label ?? `${p.workHours.start}–${p.workHours.end}`) : 'Not set';
   const editor = (children: React.ReactNode) => <View style={{ padding: space.lg, paddingTop: space.sm }}>{children}</View>;
 
   return (
@@ -47,33 +51,33 @@ export default function Settings() {
           editor(
             <>
               <AppTextInput label="Preferred name" value={text} onChangeText={setText} autoCapitalize="words" />
-              <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.md }}>
-                <AppButton label="Save" onPress={async () => { await save({ preferredName: text.trim() || null }); setField(null); }} style={{ flex: 1 }} />
-                <AppButton label="Remove" variant="text" onPress={async () => { await save({ preferredName: null }); setField(null); }} />
+              <View
+                style={{
+                  flexDirection: 'row',
+                  gap: space.sm,
+                  marginTop: space.md,
+                }}
+              >
+                <AppButton
+                  label="Save"
+                  onPress={async () => {
+                    await save({ preferredName: text.trim() || null });
+                    setField(null);
+                  }}
+                  style={{ flex: 1 }}
+                />
+                <AppButton
+                  label="Remove"
+                  variant="text"
+                  onPress={async () => {
+                    await save({ preferredName: null });
+                    setField(null);
+                  }}
+                />
               </View>
             </>,
           )}
-        <Row title="Time zone" value={p.timeZone} onPress={() => open('zone', '')} />
-        {field === 'zone' &&
-          editor(
-            <>
-              <ChipRow>
-                {[...new Set([deviceTimeZone(), 'Asia/Kolkata', 'Asia/Dubai', 'Europe/London', 'Asia/Singapore'])].map((z) => (
-                  <ChoiceChip key={z} label={z} selected={p.timeZone === z} onPress={() => save({ timeZone: z })} />
-                ))}
-              </ChipRow>
-              <AppTextInput
-                label="Other time zone"
-                placeholder="e.g. Australia/Sydney"
-                value={text}
-                onChangeText={(v) => { setText(v); setError(null); }}
-                autoCapitalize="none"
-                autoCorrect={false}
-                error={error}
-                onSubmitEditing={async () => (isValidTimeZone(text.trim()) ? save({ timeZone: text.trim() }) : setError('Use a zone name like Asia/Kolkata.'))}
-              />
-            </>,
-          )}
+        <Row title="Time zone" value={`${zoneDisplayName(p.timeZone).split(',')[0]} · ${gmtOffsetLabel(p.timeZone)}`} onPress={() => router.push('/time-zone')} />
         <Row title="Default reminders" value={p.reminderOffsets.map((o) => offsetLabel(o).replace(' before', '')).join(', ') || 'None'} onPress={() => open('reminders')} />
         {field === 'reminders' &&
           editor(
@@ -84,31 +88,49 @@ export default function Settings() {
                     key={o}
                     label={offsetLabel(o)}
                     selected={p.reminderOffsets.includes(o)}
-                    onPress={() => save({ reminderOffsets: p.reminderOffsets.includes(o) ? p.reminderOffsets.filter((x) => x !== o) : [...p.reminderOffsets, o].sort((a, b) => b - a) })}
+                    onPress={() =>
+                      save({
+                        reminderOffsets: p.reminderOffsets.includes(o) ? p.reminderOffsets.filter((x) => x !== o) : [...p.reminderOffsets, o].sort((a, b) => b - a),
+                      })
+                    }
                   />
                 ))}
               </ChipRow>
-              <Txt kind="footnote" color={t.c.muted}>Applies to new suggestions only.</Txt>
+              <Txt kind="footnote" color={t.c.muted}>
+                Applies to new suggestions only.
+              </Txt>
             </>,
           )}
-        <Row title="Interests" value={p.interests?.length ? p.interests.join(', ') : 'None'} onPress={() => open('interests')} />
+        <Row title="Plans for" value={p.interests?.length ? `${p.interests.length} picked` : 'None'} onPress={() => open('interests')} />
         {field === 'interests' &&
           editor(
             <>
-              {p.interests?.length ? (
-                <ChipRow>
-                  {p.interests.map((i) => (
-                    <ChoiceChip key={i} label={`${i}  ✕`} selected onPress={() => save({ interests: p.interests!.filter((x) => x !== i) })} />
-                  ))}
-                </ChipRow>
-              ) : null}
+              <ChipRow>
+                {[...INTEREST_OPTIONS, ...(p.interests ?? []).filter((i) => !INTEREST_OPTIONS.some((o) => o.label === i)).map((label) => ({ label, emoji: '⭐' }))].map((o) => {
+                  const on = !!p.interests?.includes(o.label);
+                  return (
+                    <OptionChip
+                      key={o.label}
+                      emoji={o.emoji}
+                      label={o.label}
+                      selected={on}
+                      onPress={() => {
+                        const cur = p.interests ?? [];
+                        const nextList = on ? cur.filter((x) => x !== o.label) : [...cur, o.label].slice(0, MAX_INTERESTS);
+                        save({ interests: nextList.length ? nextList : null });
+                      }}
+                    />
+                  );
+                })}
+              </ChipRow>
               <AppTextInput
-                label="Add interests"
+                label="Add your own"
                 placeholder="e.g. Badminton, live music"
                 value={text}
                 onChangeText={setText}
+                returnKeyType="done"
                 onSubmitEditing={async () => {
-                  const merged = [...new Set([...(p.interests ?? []), ...extractInterests(text)])].slice(0, 12);
+                  const merged = [...new Set([...(p.interests ?? []), ...extractInterests(text)])].slice(0, MAX_INTERESTS);
                   await save({ interests: merged });
                   setText('');
                 }}
@@ -130,24 +152,68 @@ export default function Settings() {
           editor(
             <>
               <AppTextInput label="Profession (optional)" value={text} onChangeText={setText} />
-              <AppButton label="Save" onPress={async () => { await save({ profession: text.trim() || null }); setField(null); }} style={{ marginTop: space.md }} />
+              <AppButton
+                label="Save"
+                onPress={async () => {
+                  await save({ profession: text.trim() || null });
+                  setField(null);
+                }}
+                style={{ marginTop: space.md }}
+              />
             </>,
           )}
       </Section>
 
-      <Section title="Notifications" footer={app.permission === 'denied' ? 'Notifications are off. Your plans are still saved, but reminders cannot alert you.' : 'Reminders are delivered by your phone, subject to Focus and battery settings.'}>
-        <Row title="Status" icon="bell" value={app.permission === 'granted' ? 'On' : app.permission === 'denied' ? 'Off' : 'Not asked yet'} />
-        {app.permission === 'undetermined' ? <Row title="Allow notifications" onPress={() => app.requestNotificationPermission()} last /> : <Row title="Open phone settings" onPress={() => Linking.openSettings()} last />}
-      </Section>
+      {IS_WEB ? (
+        <Section title="Notifications" footer="This is the web demo: reminders are set exactly as on a phone, but a browser can't ring them. Install the app to get real reminders.">
+          <Row title="Status" icon="bell" value="Demo" last />
+        </Section>
+      ) : (
+        <Section
+          title="Notifications"
+          footer={
+            app.permission === 'denied'
+              ? 'Notifications are off. Your plans are still saved, but reminders cannot alert you.'
+              : 'Reminders are delivered by your phone, subject to Focus and battery settings.'
+          }
+        >
+          <Row title="Status" icon="bell" value={app.permission === 'granted' ? 'On' : app.permission === 'denied' ? 'Off' : 'Not asked yet'} />
+          {app.permission === 'undetermined' ? (
+            <Row title="Allow notifications" onPress={() => app.requestNotificationPermission()} last />
+          ) : (
+            <Row title="Open phone settings" onPress={() => Linking.openSettings()} last />
+          )}
+        </Section>
+      )}
 
-      <Section title="Account" footer={config.mode === 'mock' ? 'Demo mode: sign-in and AI run on this phone with test data.' : isTestLoginMode() ? 'Test login: sign-in stays on this phone; plans are read by Claude through your test server.' : undefined}>
+      <Section
+        title="Account"
+        footer={
+          config.mode === 'mock'
+            ? 'Demo mode: sign-in and AI run on this phone with test data.'
+            : isTestLoginMode()
+              ? 'Test login: sign-in stays on this phone; plans are read by Claude through your test server.'
+              : undefined
+        }
+      >
         <Row title="Signed in as" value={app.session?.email} icon="person" />
         <Row
           title="Reset preferences to defaults"
           onPress={() =>
-            Alert.alert('Reset preferences?', 'Name, interests, working hours and profession are cleared; reminders go back to 1 day and 1 hour before.', [
+            showAlert('Reset preferences?', 'Name, interests, working hours and profession are cleared; reminders go back to 1 day and 1 hour before.', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Reset', style: 'destructive', onPress: () => save({ preferredName: null, interests: null, workHours: null, profession: null, reminderOffsets: DEFAULT_REMINDER_OFFSETS }) },
+              {
+                text: 'Reset',
+                style: 'destructive',
+                onPress: () =>
+                  save({
+                    preferredName: null,
+                    interests: null,
+                    workHours: null,
+                    profession: null,
+                    reminderOffsets: DEFAULT_REMINDER_OFFSETS,
+                  }),
+              },
             ])
           }
         />
@@ -157,9 +223,13 @@ export default function Settings() {
           destructive
           last
           onPress={() =>
-            Alert.alert('Delete all your LifeSync data?', 'Your profile, plans and reminders on this phone are removed and you are signed out. This cannot be undone.', [
+            showAlert('Delete all your LifeSync data?', 'Your profile, plans and reminders on this phone are removed and you are signed out. This cannot be undone.', [
               { text: 'Cancel', style: 'cancel' },
-              { text: 'Delete', style: 'destructive', onPress: () => app.deleteLocalData() },
+              {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: () => app.deleteLocalData(),
+              },
             ])
           }
         />

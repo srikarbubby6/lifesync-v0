@@ -5,26 +5,18 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
-import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
-import { useSQLiteContext, type SQLiteDatabase } from 'expo-sqlite';
 import { AuthService, getAuthService, Session } from '@/auth/authService';
 import { DB } from '@/data/db';
 import { getEvent, getProfile, purgeExpiredDrafts, saveProfile, wipeUserData } from '@/data/repos';
 import type { UserProfile } from '@/domain/models';
-import { expoNotificationPort } from '@/notifications/expoPort';
+import { expoNotificationPort, onReminderTap } from '@/notifications/expoPort';
+import { useDb } from '@/data/DbProvider';
+import { maybeSeedDemo } from '@/demo/seed';
 import type { NotificationPort, PermissionState } from '@/notifications/port';
 import { cancelNative, reconcileOnLaunch, retryUserReminders, suspendUserReminders } from '@/notifications/reminderService';
 
-export function adaptDb(db: SQLiteDatabase): DB {
-  return {
-    execAsync: (sql) => db.execAsync(sql),
-    runAsync: (sql, params) => db.runAsync(sql, params),
-    getAllAsync: <T,>(sql: string, params: (string | number | null)[]) => db.getAllAsync<T>(sql, params),
-    getFirstAsync: <T,>(sql: string, params: (string | number | null)[]) => db.getFirstAsync<T>(sql, params),
-    withTransactionAsync: (fn) => db.withTransactionAsync(fn),
-  };
-}
+export { adaptDb } from '@/data/DbProvider';
 
 interface AppCtx {
   ready: boolean;
@@ -47,8 +39,7 @@ interface AppCtx {
 const Ctx = createContext<AppCtx | null>(null);
 
 export function AppProvider({ children }: { children: React.ReactNode }) {
-  const sqlite = useSQLiteContext();
-  const db = useMemo(() => adaptDb(sqlite), [sqlite]);
+  const db = useDb();
   const auth = useMemo(() => getAuthService(), []);
   const port = expoNotificationPort;
   const router = useRouter();
@@ -78,6 +69,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     let alive = true;
     (async () => {
       await purgeExpiredDrafts(db, Date.now()).catch(() => undefined);
+      await maybeSeedDemo(db, auth, port).catch(() => undefined);
       const s = await auth.getSession().catch(() => null);
       if (alive) {
         await loadUser(s);
@@ -107,11 +99,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Tapping a reminder opens its event, only for the signed-in owner.
   useEffect(() => {
-    const sub = Notifications.addNotificationResponseReceivedListener((resp) => {
-      const data = resp.notification.request.content.data as { eventId?: string; userId?: string } | undefined;
+    return onReminderTap((data) => {
       if (data?.eventId && data.userId === sessionRef.current?.userId) router.push(`/event/${data.eventId}`);
     });
-    return () => sub.remove();
   }, [router]);
 
   const value: AppCtx = {

@@ -1,5 +1,6 @@
 /** Shared design tokens: spacing (4pt grid), radius, and platform type scales. */
-import { Platform, TextStyle } from 'react-native';
+import { TextStyle } from 'react-native';
+import { IOS } from '../platform';
 
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 export const radius = { sm: 8, md: 12, lg: 20, pill: 999 } as const;
@@ -32,5 +33,5 @@ const android: Record<TypeRole, TextStyle> = {
   label: { fontSize: 14, lineHeight: 20, fontWeight: '500' }, // labelLarge
 };
 
-export const type: Record<TypeRole, TextStyle> = Platform.OS === 'ios' ? ios : android;
+export const type: Record<TypeRole, TextStyle> = IOS ? ios : android;
 export type { TypeRole };

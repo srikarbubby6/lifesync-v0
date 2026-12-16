@@ -53,3 +53,9 @@ export const expoNotificationPort: NotificationPort = {
     return all.map((n) => n.identifier);
   },
 };
+
+/** Calls back with the reminder's data when the user taps a reminder notification. */
+export function onReminderTap(cb: (data: { eventId?: string; userId?: string } | undefined) => void): () => void {
+  const sub = Notifications.addNotificationResponseReceivedListener((resp) => cb(resp.notification.request.content.data as { eventId?: string; userId?: string } | undefined));
+  return () => sub.remove();
+}

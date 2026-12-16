@@ -2,6 +2,14 @@
 
 An assistant that turns a plan written in plain language ("Cricket tomorrow at 6 AM") into an editable event proposal. It asks about anything unclear, saves only after the user taps **Confirm**, and then sends a local reminder. Built for Android and iOS with React Native + TypeScript (Expo), following **LifeSync AI: Prototype V0 and Roadmap, Rev 0.3 (24 Nov 2026)**.
 
+## ▶ Try the live demo
+
+**[srikarbubby6.github.io/lifesync-v0](https://srikarbubby6.github.io/lifesync-v0/)**: the real app running in your browser, in a phone frame with guided journeys. Switch between the **iOS (HIG)** and **Android (Material 3)** look.
+
+- No sign-up needed: it opens with sample plans. "Sign up and set up" starts fresh (any email, code `123456`).
+- The demo uses the built-in rules parser instead of Claude, so it's free and private. Your data stays in your browser, and reminders are set but can't ring in a browser.
+- It's rebuilt and published by GitHub Actions on every push to `main` (`.github/workflows/demo.yml`). To build it locally: `npm run demo:build` (output in `dist-demo/`).
+
 V0 deliberately uses **typed or pasted text only**. It doesn't read chats, listen to notifications or sync to the cloud (PRD p.15).
 
 ## The problem
@@ -48,8 +56,8 @@ The thin AI service from PRD p.10 is a Python FastAPI app in `server/`: it check
 | PRD | Feature | Main files |
 |---|---|---|
 | F01 | Authentication (Supabase email one-time code; mock in demo mode) | `src/auth/authService.ts`, `src/auth/secureStorage.ts`, `src/app/(auth)/*`, `src/state/AppProvider.tsx` |
-| F02 | Personalized onboarding (hybrid, skippable, review before save) | `src/app/onboarding.tsx`, `src/domain/interests.ts` |
-| F03 | Profile & preferences (editable, reset, delete) | `src/app/(app)/(tabs)/settings.tsx`, `src/data/repos.ts` |
+| F02 | Personalized onboarding: one question per screen (name, time zone, what you plan for, usual hours), skippable, review before save. No reminder or notification questions | `src/app/onboarding.tsx`, `src/domain/interests.ts`, `src/ui/TimeZonePicker.tsx` |
+| F03 | Profile & preferences (editable, reset, delete); every world time zone, searchable by city, country or GMT offset | `src/app/(app)/(tabs)/settings.tsx`, `src/app/(app)/time-zone.tsx`, `src/domain/timeZones.ts`, `src/data/repos.ts` |
 | F04 | AI context builder (data minimisation) | `src/ai/contextBuilder.ts` |
 | F05 | Natural-language input in the AI chat (empty/length checks, retry) | `src/app/(app)/chat.tsx`, `src/ai/client.ts` |
 | F06 | Intent detection | `server/app/` (Python AI service), `src/ai/mockProvider.ts`, `src/ai/schema.ts` |
@@ -81,8 +89,8 @@ Demo mode accepts any email, and the code is **123456**. To use real sign-in and
 ## Verified in this repo (not on devices)
 
 - `npx tsc --noEmit`: no errors.
-- `npm test`: **65 tests passed** (3 suites). This includes all 10 rows of the PRD p.11 test table and the safety gates: no unapproved writes, no access across accounts, and no made-up times when the time is unclear.
-- `npx expo export` produced Android and iOS bundles (Metro build succeeds).
+- `npm test`: **98 tests passed** (7 suites). This includes all 10 rows of the PRD p.11 test table and the safety gates: no unapproved writes, no access across accounts, and no made-up times when the time is unclear.
+- `npx expo export` produced Android, iOS and web bundles (Metro build succeeds). The web demo was clicked through in Chrome at phone, small-phone and desktop sizes, in light and dark mode, with both looks.
 - `npm run eval:ai` (mock provider): **intent accuracy 61/63 = 96.8%**. Extraction of title, date and time was 100% on 37 single plans. 0 times were made up when the time was unclear. Mixed-language known gaps: 0/3.
   - These numbers are for the rules-based stand-in and a hand-labelled set from the same author, so they show the pipeline works. **The real release gate is `npm run eval:ai -- --live` against Claude.**
 
